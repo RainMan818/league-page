@@ -4,12 +4,16 @@
   An "M" badge marks a team that beat the league median that week.
   `current = false` (a past season, from the playoff bracket): no projections, opponents or NFL teams, since Sleeper's
   player data only has this season's.
+  "proj" = the starters' projections (all week); "max" = the best lineup from the whole roster, with actual points for
+  players whose game is over (the higher of points so far and projection mid-game), taxi squad and IR included as in
+  Sleeper's max PF (utils/projectedMax.js; Raymond, Nov 30). Needs `leagueData` (lineup slots) and `gameOf`.
 -->
 <script>
   import { getTeamFromTeamManagers } from "$lib/utils/helperFunctions/universalFunctions";
   import { posColor, playerPhoto } from "../../utils/positions.js";
+  import { projectedMax } from "../../utils/projectedMax.js";
 
-  let { matchup, players, week, year, leagueTeamManagers, median = null, open = false, onToggle, current = true } = $props();
+  let { matchup, players, week, year, leagueTeamManagers, median = null, open = false, onToggle, current = true, leagueData = null, gameOf = null } = $props();
 
   let showBench = $state(false);
 
@@ -34,7 +38,7 @@
   };
 
   const side = (entry) => {
-    if (!entry) return { bye: true, team: { name: "Bye" }, starters: [], bench: [], total: 0, proj: 0 };
+    if (!entry) return { bye: true, team: { name: "Bye" }, starters: [], bench: [], total: 0, proj: 0, max: null };
     const team = getTeamFromTeamManagers(leagueTeamManagers, entry.roster_id, year) ?? { name: `Team ${entry.roster_id}` };
     const starterIDs = entry.starters ?? [];
     const starters = starterIDs.map((id, i) => playerInfo(id, entry.points?.[i]));
@@ -42,7 +46,8 @@
     const bench = (entry.players ?? []).filter((id) => !onField.has(id)).map((id) => playerInfo(id, entry.playersPoints?.[id]));
     const total = starters.reduce((sum, p) => sum + (p.points || 0), 0);
     const proj = starters.reduce((sum, p) => sum + (p.projection || 0), 0);
-    return { team, starters, bench, total, proj, beatMedian: median != null && total > median };
+    const max = current && leagueData && gameOf ? projectedMax(entry, players, week, leagueData, gameOf) : null;
+    return { team, starters, bench, total, proj, max, beatMedian: median != null && total > median };
   };
 
   const home = $derived(side(matchup[0]));
@@ -101,12 +106,12 @@
     <span class="rr-scores">
       <span class="rr-score rr-scoreL">
         <span class="rr-total" class:rr-lead={lead === "home"}>{fmt(home.total)}</span>
-        {#if current}<span class="rr-proj">proj {home.proj.toFixed(1)}</span>{/if}
+        {#if current}<span class="rr-proj">proj {home.proj.toFixed(1)}{#if home.max != null} · <b class="rr-max">max {home.max.toFixed(1)}</b>{/if}</span>{/if}
       </span>
       <span class="rr-vs">VS</span>
       <span class="rr-score rr-scoreR">
         <span class="rr-total" class:rr-lead={lead === "away"}>{fmt(away.total)}</span>
-        {#if current}<span class="rr-proj">proj {away.proj.toFixed(1)}</span>{/if}
+        {#if current}<span class="rr-proj">proj {away.proj.toFixed(1)}{#if away.max != null} · <b class="rr-max">max {away.max.toFixed(1)}</b>{/if}</span>{/if}
       </span>
     </span>
     {@render teamSide(away, lead === "away", "right")}
@@ -264,6 +269,12 @@
   .rr-proj {
     font-size: 0.7em;
     color: var(--or-muted, var(--g999));
+    white-space: nowrap;
+  }
+
+  .rr-max {
+    font-weight: 600;
+    color: var(--or-cyan, var(--g555));
   }
 
   .rr-vs {
@@ -435,12 +446,13 @@
       grid-area: rs;
     }
 
+    /* phones: "proj · max" under the score (canvas option A) */
     .rr-score {
       min-width: 0;
-      flex-direction: row;
-      align-items: baseline;
-      justify-content: flex-end;
-      gap: 6px;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 1px;
     }
 
     .rr-avatar {

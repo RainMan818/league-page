@@ -4,6 +4,8 @@
   Same props and URL behavior as the template version (?week=N, playoffs weeks switch to the bracket).
   The current week is labeled LIVE with a "Refresh scores" button (one Sleeper request, at most every 30 seconds;
   nothing refreshes on its own). Past weeks say FINAL, future weeks UPCOMING.
+  Each team's projected max (Matchup.svelte) uses Sleeper's NFL schedule for the live week: one request when the
+  live week is shown and one per "Refresh scores".
 -->
 <script>
   import { onMount } from "svelte";
@@ -12,6 +14,7 @@
   import { leagueID } from "$lib/utils/leagueInfo";
   import { matchupsStore } from "$lib/stores";
   import { toTemplateMatchups, weekStatus } from "../../utils/matchupEntries.js";
+  import { weekGameStatus, gamesFor } from "../../utils/projectedMax.js";
   import Matchup from "./Matchup.svelte";
 
   const REFRESH_COOLDOWN_MS = 30000; // be gentle with the Sleeper API
@@ -30,6 +33,22 @@
   let displayWeek = $state(Number(queryWeek) || 1);
   let active = $state(null);
   let medianGames = $state(false);
+  let league = $state.raw(null); // lineup slots for the projected max
+  // Sleeper's NFL schedule (game status per team), loaded for the week in progress and again on "Refresh scores"
+  let schedule = $state.raw(null);
+  let scheduleLoading = false;
+  const loadSchedule = async () => {
+    if (scheduleLoading) return;
+    scheduleLoading = true;
+    try {
+      const res = await fetch(`https://api.sleeper.com/schedule/nfl/regular/${year}`);
+      if (res.ok) schedule = await res.json();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      scheduleLoading = false;
+    }
+  };
 
   // refreshed scores for one week (replaces the cached copy for that week)
   let refreshed = $state.raw(null); // { week, matchups, at }
@@ -47,6 +66,11 @@
   // Sleeper's last fully scored week: that week shows FINAL even while it's still the "current" display week
   let lastScored = $state(0);
   const status = $derived(weekStatus(displayWeek, currentWeek, lastScored));
+  // projected max: each NFL team's game for the shown week (done / live / pre)
+  const gameOf = $derived(gamesFor(status, weekGameStatus(schedule, displayWeek)));
+  $effect(() => {
+    if (status === "live" && !schedule) loadSchedule();
+  });
   const updatedAt = $derived(
     refreshed?.week === displayWeek ? refreshed.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""
   );
@@ -60,6 +84,7 @@
       const res = await fetch(`https://api.sleeper.app/v1/league/${leagueID}/matchups/${forWeek}`, { compress: true });
       if (!res.ok) throw new Error(`Sleeper returned ${res.status}`);
       const fresh = toTemplateMatchups(await res.json());
+      loadSchedule(); // games that finished since
       refreshed = { week: forWeek, matchups: fresh, at: new Date() };
       // keep the shared cache in step so other pages see the new scores too
       matchupsStore.update((s) =>
@@ -91,6 +116,7 @@
     getLeagueData()
       .then((d) => {
         medianGames = d?.settings?.league_average_match == 1;
+        league = d;
         lastScored = Number(d?.settings?.last_scored_leg) || 0;
       })
       .catch(() => {});
@@ -147,6 +173,8 @@
         {year}
         {leagueTeamManagers}
         median={medianGames ? median : null}
+        leagueData={league}
+        {gameOf}
         open={active === ix}
         onToggle={() => (active = active === ix ? null : ix)}
       />

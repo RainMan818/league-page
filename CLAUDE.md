@@ -153,6 +153,17 @@ All data comes live from the public Sleeper API.
 - **Matchups** — `RayMatchups/MatchupWeeks` + `Matchup` (versus strips; click for every starter with photos;
   bench behind "Show bench"; "M" badge = beat the league median, median shown under the list when the league
   plays median games). Swapped in by one import in `src/lib/Matchups/MatchupsAndBrackets.svelte`.
+  Each team shows "proj X · max Y" (Nov 30, canvas "Matchups: projected max PF" option A; on phones under the
+  score): proj = the starters' projections all week; **max = the best lineup from the whole roster**
+  (`utils/projectedMax.js` + `predictLineup`, tests/projectedMax.test.js) where a player whose NFL game is over counts
+  his actual points, one whose game is on the higher of his points so far and his projection (so max never drops below
+  the score), and the rest their projection. FINAL weeks count every game as over (= the week's max PF),
+  UPCOMING none; the LIVE week reads Sleeper's NFL schedule (`api.sleeper.com/schedule/nfl/regular/<season>`,
+  game status per team: pre_game / in_game / complete), loaded once when the live week is shown and again on
+  "Refresh scores". Players with no NFL team count as done (0). **Taxi squad and IR players count**, as in
+  Sleeper's max PF (Sleeper's help: taxi players count "whether they are active or not"; IR isn't documented, but the
+  site's max PF math counting every rostered player matched Sleeper's official totals within ~1%; an exclusion was
+  built and dropped, Nov 30). A max on actual points is far above the projected one (hindsight picks the big games).
   Playoffs = `RayMatchups/PlayoffBracket` (option A "neon bracket tree"; the page's Championship / Toilet Bowl buttons
   pick the bracket): season picker (every season), round columns with connector lines (the champion's path in pink,
   orange in the Toilet Bowl), a champion card (last place in the Toilet Bowl), placement games, and the selected
