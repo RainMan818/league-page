@@ -5,8 +5,9 @@
   status), his own injury status, and how many Sleeper leagues added him today. Filter chips by side / position and
   a switch to leave fill-ins out. Names open the player card. Data: /api/fetch_trending (Sleeper's weekly stats,
   trimmed and cached on the server) + the league's rosters and players (already loaded); math in utils/trending.js.
-  Second section, "Top free agents" (Nov 16): free agents by season points (or points per game, 3+ games), with the
-  last 3 games, recent snap share, the same weekly bars, injury status and Sleeper adds; its own filters. Same data.
+  Second section, "Top free agents" (Nov 16): free agents by season points (or points per game, 3+ games, or points
+  in the latest finished week, Nov 30), with the last 3 games, recent snap share, the same weekly bars, injury status
+  and Sleeper adds; its own filters. Same data.
 -->
 <script>
   import { loadLeagueBasics } from "../../utils/leagueContext.js";
@@ -34,7 +35,7 @@
   // Top free agents
   let source = $state.raw(null);
   let bestFilter = $state("All");
-  let bestSort = $state("total"); // total | perGame
+  let bestSort = $state("total"); // total | perGame | week (the latest finished week, Raymond, Nov 30)
   let bestShown = $state(FIRST);
 
   $effect(() => {
@@ -144,7 +145,9 @@
     <div class="rr-head">
       <div>
         <h2>Top free agents</h2>
-        <p class="rr-sub">The free agents who have scored the most this season, with how their last 3 games went.</p>
+        <p class="rr-sub">
+          {#if bestSort === "week"}The free agents who scored the most in week {through}, with how their season has gone.{:else}The free agents who have scored the most this season, with how their last 3 games went.{/if}
+        </p>
       </div>
     </div>
 
@@ -157,6 +160,9 @@
       <div class="rr-seg" role="group" aria-label="Sort best available">
         <button type="button" class:rr-on={bestSort === "total"} aria-pressed={bestSort === "total"} onclick={() => sortBest("total")}>Total points</button>
         <button type="button" class:rr-on={bestSort === "perGame"} aria-pressed={bestSort === "perGame"} onclick={() => sortBest("perGame")}>Per game</button>
+        {#if through}
+          <button type="button" class:rr-on={bestSort === "week"} aria-pressed={bestSort === "week"} onclick={() => sortBest("week")}>Week {through}</button>
+        {/if}
       </div>
     </div>
 
@@ -165,13 +171,13 @@
     {:else if status === "error"}
       <Loading message="Sleeper's stats couldn't be loaded right now. Try again later." progress={false} />
     {:else if !bestVisible.length}
-      <p class="rr-empty">{#if !through}No games finished yet this season.{:else}No free agents at this position have played yet.{/if}</p>
+      <p class="rr-empty">{#if !through}No games finished yet this season.{:else if bestSort === "week"}No free agents at this position played in week {through}.{:else}No free agents at this position have played yet.{/if}</p>
     {:else}
       <div class="rr-table" role="table" aria-label="Top free agents">
         <div class="rr-row rr-bestRow rr-headRow" role="row">
           <span role="columnheader"></span>
           <span role="columnheader">Player</span>
-          <span role="columnheader" class="rr-statHead"><span>Total</span><span>Per game</span><span>Last 3</span></span>
+          <span role="columnheader" class="rr-statHead" class:rr-four={bestSort === "week"}>{#if bestSort === "week"}<span>Wk {through}</span>{/if}<span>Total</span><span>Per game</span><span>Last 3</span></span>
           <span role="columnheader">Snaps <small>last 2</small></span>
           <span role="columnheader">Weeks {firstWeek}–{through} <small>points</small></span>
           <span role="columnheader">Notes</span>
@@ -184,7 +190,10 @@
               <span class="rr-name" data-player-id={r.id} role="button" tabindex="0">{name(r.id)}</span>
               <span class="rr-meta"><span class="rr-pos" style="--pos: {posColor(r.group)}">{r.group}</span>{r.team}{p?.age ? ` · ${p.age} yrs` : ""}</span>
             </span>
-            <span class="rr-stats" role="cell">
+            <span class="rr-stats" class:rr-four={bestSort === "week"} role="cell">
+              {#if bestSort === "week"}
+                <span class="rr-stat rr-sorted"><span class="rr-label">Wk {through}</span><b>{fmt(r.last)}</b></span>
+              {/if}
               <span class="rr-stat" class:rr-sorted={bestSort === "total"}><span class="rr-label">Total</span><b>{fmt(r.points)}</b><small>{r.games} game{r.games === 1 ? "" : "s"}</small></span>
               <span class="rr-stat" class:rr-sorted={bestSort === "perGame"}><span class="rr-label">Per game</span><b>{fmt(r.perGame)}</b></span>
               <span class="rr-stat"><span class="rr-label">Last 3</span><b>{fmt(r.recent)}</b></span>
@@ -204,7 +213,8 @@
       {/if}
       <p class="rr-foot">
         Free agents = on no roster in this league, on an NFL team now. Points with this league's scoring; per game counts the games he played
-        ({BEST_RULES.minGamesPerGame}+ to be ranked); last 3 = his team's last 3 games, missed games as 0. Through week {through}.
+        ({BEST_RULES.minGamesPerGame}+ to be ranked); last 3 = his team's last 3 games, missed games as 0; week {through} lists only those who
+        played that week. Through week {through}.
       </p>
     {/if}
   </section>
@@ -644,6 +654,13 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  /* sorted by the latest week: its points come first */
+  .rr-statHead.rr-four,
+  .rr-stats.rr-four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .rr-stat {

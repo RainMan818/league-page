@@ -234,13 +234,15 @@ export const matchesFilter = (row, filter) =>
 export const BEST_RULES = { minGamesPerGame: 3, recentGames: 3, snapGames: 2 };
 
 /**
- * Top free agents (Players page, second section): free agents on an NFL team, by season points so far ('total') or
- * points per game played ('perGame', 3+ games): [{ id, group, team, points, games, perGame, recent (his team's last
- * 3 games, missed games as 0), snaps (last 2 team games), weeks (bars), adds }].
+ * Top free agents (Players page, second section): free agents on an NFL team, by season points so far ('total'),
+ * points per game played ('perGame', 3+ games) or points in the latest finished week ('week', only those who played
+ * it; Raymond, Nov 30): [{ id, group, team, points, games, perGame, last (points in the latest week, null when he
+ * didn't play), recent (his team's last 3 games, missed games as 0), snaps (last 2 team games), weeks (bars), adds }].
  */
 export function bestAvailable({ weeks = {}, players = {}, rostered = [], adds = {}, sort = 'total', rules = BEST_RULES }) {
     const series = seasonSeries(weeks);
     const onRoster = new Set((rostered ?? []).map(String));
+    const latest = series.weeks[series.weeks.length - 1];
     const rows = [];
     for (const [id, games] of Object.entries(series.byPlayer)) {
         if (onRoster.has(id)) continue;
@@ -258,11 +260,15 @@ export function bestAvailable({ weeks = {}, players = {}, rostered = [], adds = 
             points,
             games: played.length,
             perGame: round1(points / played.length),
+            last: games[latest] ? round1(games[latest].pts) : null,
             recent: round1(avg(recentLines.map((l) => l.pts))),
             snaps: Math.round(avg(lines.slice(-rules.snapGames).map((l) => l.snap))),
             weeks: shownWeeks(series, id, p.t, recentLines.map((l) => l.week)),
             adds: adds?.[id] ?? null,
         });
+    }
+    if (sort === 'week') {
+        return rows.filter((r) => r.last != null).sort((a, b) => b.last - a.last || b.points - a.points);
     }
     if (sort === 'perGame') {
         return rows.filter((r) => r.games >= rules.minGamesPerGame).sort((a, b) => b.perGame - a.perGame || b.points - a.points);

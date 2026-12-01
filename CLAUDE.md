@@ -295,8 +295,12 @@ All data comes live from the public Sleeper API.
   corrections, older weeks never), 4 at a time; plus `players/nfl/trending/add` (hourly). The answer has
   `cache-control: public, max-age=600, s-maxage=3600, stale-while-revalidate=86400`, so visitors share the CDN copy.
   A cold start fetches nflState + league + every finished week (12 requests at week 10; 1.3 s locally).
+  The latest week counts once Sleeper moves its current week on (Raymond, Nov 30: a Sunday 8:30 PM Pacific cutoff
+  was built and dropped).
   **Top free agents** (first section since Raymond reordered it, Nov 16; was "Best available"): free agents on an NFL team ranked by season points ("Total points")
-  or points per game played ("Per game", 3+ games, `BEST_RULES`), with games, last 3 (his team's last 3 games, missed
+  or points per game played ("Per game", 3+ games, `BEST_RULES`), or points in the latest finished week ("Week N",
+  Raymond, Nov 30: only free agents who played it; a "Wk N" column joins the stats; `last` in each row; live scores
+  during games were discussed but not built: the stats file may update live, unverified), with games, last 3 (his team's last 3 games, missed
   games as 0), snap share over the last 2, the same weekly bars, his injury status and Sleeper adds; own filter
   chips. **Weekly bars in both sections = points** (height scaled to the player's best week shown; snap % in the hover
   text and the Snaps column; Raymond's call, Nov 16). `bestAvailable` in `utils/trending.js` (tests in `tests/trending.test.js`); same route data, no extra requests.

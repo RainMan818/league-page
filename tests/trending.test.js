@@ -142,3 +142,18 @@ test('best available: free agents on an NFL team, by total or per game (3+ games
     assert.deepEqual(perGame.map((r) => `${r.id}:${r.perGame}`), ['mcduffie:10.5', 'spike:7.2', 'cb1:6.8', 'nyj:5.3', 's1:5']); // 'two' has 2 games
     assert.equal(BEST_RULES.minGamesPerGame, 3);
 });
+
+test('best available by the latest week: only free agents who played it, by that week\'s points', () => {
+    const players = { ...PLAYERS, two: { fn: 'Two', ln: 'Games', pos: 'WR', t: 'NYJ' } };
+    const weeks = { ...WEEKS, 9: [...WEEKS[9], ['two', 'NYJ', 85, 99]] };
+    const week = bestAvailable({ weeks, players, rostered: ['franklin'], sort: 'week' });
+    assert.equal(week[0].id, 'two');
+    assert.equal(week[0].last, 99);
+    const lasts = week.map((r) => r.last);
+    assert.deepEqual(lasts, [...lasts].sort((a, b) => b - a));
+    const playedLatest = new Set(weeks[9].map((row) => row[0]));
+    assert.ok(week.every((r) => playedLatest.has(r.id) && r.id !== 'franklin'));
+    // in the other views, a free agent who sat out the latest week has last = null
+    const total = bestAvailable({ weeks, players, rostered: ['franklin'] });
+    assert.ok(total.filter((r) => !playedLatest.has(r.id)).every((r) => r.last === null));
+});
