@@ -580,6 +580,9 @@ reports a modify/delete conflict: keep the deletion (`git rm <file>`).
   or `teams` from `loadLeagueContext`), never from `users[...].display_name`: that's the manager's real name
   (leagueInfo.js), and teams without a Sleeper team name default to "Team <username>" (`user_name`).
 - Files use Windows (CRLF) line endings; keep them.
+- Sticky table columns (`.rr-sticky`, Shared/common.css) inherit their row's background, so any row background must
+  be opaque: the hover tint is laid over the row color (`linear-gradient(tint, tint) var(--fff)`), Dec 2 (a tapped
+  row on phones showed the scrolled cells through the team column).
 - Headings: the theme styles every h1-h6 with `html:root :is(h1, ...)` (Orbitron, glow), which beats a component's
   plain `h2 {}`; scope it under a class (`.rr-group h2`) and set `text-shadow: none` for a label-style heading.
 - No `margin: auto` sideways on a box inside a flex column (e.g. the Rosters card): it stops the box stretching, so it

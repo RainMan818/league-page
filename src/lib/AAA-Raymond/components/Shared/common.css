@@ -54,8 +54,14 @@
   background: var(--f8f8f8);
 }
 
+/* the hover tint is see-through, so it's laid over the row's own color: the sticky first column inherits it
+   and stays opaque (Dec 2: a tapped row on phones let the scrolled cells show through the team column) */
 .rr-tableWrap table.rr-table tbody tr:hover {
-  background: var(--or-row-hover, var(--eee));
+  background: linear-gradient(var(--or-row-hover, var(--eee)), var(--or-row-hover, var(--eee))) var(--fff);
+}
+
+.rr-tableWrap table.rr-table tbody tr:nth-child(odd):hover {
+  background: linear-gradient(var(--or-row-hover, var(--eee)), var(--or-row-hover, var(--eee))) var(--f8f8f8);
 }
 
 .rr-tableWrap table.rr-table .left {
