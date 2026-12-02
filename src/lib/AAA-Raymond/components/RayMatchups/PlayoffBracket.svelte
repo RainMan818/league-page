@@ -1,6 +1,8 @@
 <!--
   Playoff bracket (Matchups option A "neon bracket tree"). Replaces the template's Brackets in
-  src/lib/Matchups/MatchupsAndBrackets.svelte; that page's Championship / Toilet Bowl buttons set `selection`.
+  src/lib/Matchups/MatchupsAndBrackets.svelte; that page's Championship / Toilet Bowl (Consolation) buttons set
+  `selection`, and `losersName` tells it which the shown season had: a consolation bracket from 2026 (Sleeper's
+  playoff_type 1; the higher score moves on, the final is for 7th), the Toilet Bowl before.
   A season picker shows any season's bracket. Columns are the rounds (connector lines; the champion's path in pink),
   then the champion (or, in the Toilet Bowl, the team that finished last). Placement games sit below, and the selected
   game's lineups open under them (RayMatchups/Matchup). Before the regular season is fully scored the teams come from
@@ -19,12 +21,12 @@
   import { seasonJson, isFinishedLeague } from "../../utils/savedSeasons.js";
   import { sleeperJson } from "../../utils/sleeperFetch.js";
   import { seedTeams } from "../../utils/playoffs.js";
-  import { buildBracket, reseed, defaultGame, roundWeeks } from "../../utils/playoffBracket.js";
+  import { buildBracket, reseed, defaultGame, roundWeeks, toiletBowlSetting, losersBracketName, ordinal } from "../../utils/playoffBracket.js";
   import Loading from "../Shared/Loading.svelte";
   import BracketCard from "./BracketCard.svelte";
   import Matchup from "./Matchup.svelte";
 
-  let { leagueTeamManagers, players, selection = $bindable(), queryWeek } = $props();
+  let { leagueTeamManagers, players, selection = $bindable(), queryWeek, losersName = $bindable("Consolation") } = $props();
 
   const REFRESH_COOLDOWN_MS = 30000; // be gentle with the Sleeper API
   // tree geometry (px): a column is a card plus the gap the connector lines run through
@@ -92,7 +94,10 @@
       // before the regular season is over, place the teams by today's seeds (Sleeper's bracket is a placeholder)
       const projected = isCurrent && !regularDone;
       const wb = projected ? reseed(winners ?? [], order.slice(0, playoffTeams)) : winners ?? [];
-      const lb = projected ? reseed(losers ?? [], order.slice(playoffTeams).reverse()) : losers ?? [];
+      // losers bracket "seeds": the Toilet Bowl's byes go to the worst teams, a consolation bracket's to the best (7th, 8th)
+      const toiletBowl = toiletBowlSetting(ld.settings);
+      const losersOrder = toiletBowl ? order.slice(playoffTeams).reverse() : order.slice(playoffTeams);
+      const lb = projected ? reseed(losers ?? [], losersOrder) : losers ?? [];
 
       // scores for every playoff week that has started
       const rounds = Math.max(0, ...wb.map((m) => m.r));
@@ -103,7 +108,7 @@
       const fetched = await waitForAll(...weekList.map((w) => sleeperJson(`league/${id}/matchups/${w}`)));
       const weeks = Object.fromEntries(weekList.map((w, i) => [w, fetched[i] ?? []]));
 
-      const common = { weeks, playoffWeekStart, roundType, seeds, totalTeams: teams.length, liveWeek: projected ? null : liveWeek, lastScored: projected ? 0 : lastScored };
+      const common = { weeks, playoffWeekStart, roundType, seeds, totalTeams: teams.length, playoffTeams, liveWeek: projected ? null : liveWeek, lastScored: projected ? 0 : lastScored, losersAdvanceDefault: toiletBowl };
       const built = { champ: buildBracket(wb, common), toilet: buildBracket(lb, { ...common, losers: true }) };
       data = { ...built, weeks, projected, liveWeek, lastScored, isCurrent, regularSeasonLength: R, playoffWeekStart, common, wb, lb };
       selectedM = { champ: defaultGame(built.champ), toilet: defaultGame(built.toilet) };
@@ -217,7 +222,14 @@
       };
     }
     if (!view.losersAdvance) {
-      return { title: "Consolation winner", decided: !!winSide, team: winSide ? teamFor(winSide.rosterID) : null, line1: winSide ? `${winSide.seed} seed` : `Decided in ${weeksText}`, line2: "" };
+      const place = `${ordinal((data?.common?.playoffTeams ?? 6) + 1)} place`;
+      return {
+        title: place,
+        decided: !!winSide,
+        team: winSide ? teamFor(winSide.rosterID) : null,
+        line1: winSide ? `Consolation winner · ${winSide.seed} seed` : `Consolation winner, decided in ${weeksText}`,
+        line2: winSide && other ? `Beat ${teamFor(other.rosterID)?.name ?? "TBD"} ${winSide.points?.toFixed(2)}–${other.points?.toFixed(2)}` : "",
+      };
     }
     return {
       title: "Last place",
@@ -248,6 +260,10 @@
   // placement games in the Toilet Bowl: the higher score gets the better place, so show that team as the winner
   const placeView = (g) =>
     which === "toilet" && view?.losersAdvance ? { ...g, sides: g.sides.map((sd) => ({ ...sd, won: sd.won == null ? null : !sd.won })) } : g;
+  // the losers bracket's name for the page's button (Toilet Bowl through 2025, Consolation from 2026)
+  $effect(() => {
+    if (data?.toilet) losersName = losersBracketName(data.toilet);
+  });
   const statusText = (g) => (g.status === "live" ? "LIVE" : g.status === "final" ? "FINAL" : "UPCOMING");
 </script>
 
@@ -267,7 +283,7 @@
   {:else if !view?.final}
     <Loading message="Sleeper hasn't set up this bracket yet." progress={false} />
   {:else}
-    <h3 class="rr-title">{year} {which === "toilet" ? (view.losersAdvance ? "Toilet Bowl" : "Consolation bracket") : (data.projected ? "Playoff Projection" : "Playoffs")}</h3>
+    <h3 class="rr-title">{year} {which === "toilet" ? (view.losersAdvance ? "Toilet Bowl" : data.projected ? "Consolation Projection" : "Consolation bracket") : (data.projected ? "Playoff Projection" : "Playoffs")}</h3>
     {#if anyLive}
       <div class="rr-liveBar">
         <span class="rr-livePill"><span class="rr-dot" aria-hidden="true"></span>Live · week {data.liveWeek}</span>

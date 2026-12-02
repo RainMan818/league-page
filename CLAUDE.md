@@ -164,6 +164,13 @@ All data comes live from the public Sleeper API.
   Sleeper's max PF (Sleeper's help: taxi players count "whether they are active or not"; IR isn't documented, but the
   site's max PF math counting every rostered player matched Sleeper's official totals within ~1%; an exclusion was
   built and dropped, Nov 30). A max on actual points is far above the projected one (hindsight picks the big games).
+  **The losers bracket is a consolation bracket from 2026** (Raymond, Dec 1; Sleeper's `playoff_type` 1, it was 0 =
+  Toilet Bowl in 2022-2025): the higher score moves on, the final is for 7th ("Consolation final", result card
+  titled "7th place" with "Consolation winner"), place games count up (9th, 11th), and before the playoffs the 7th and 8th seeds get the
+  byes. `toiletBowlSetting(settings)` gives the default; decided games still win (buildBracket reads them). The
+  page's second button says the shown season's name (`losersName`, bound from PlayoffBracket): Consolation /
+  Toilet Bowl. Elsewhere "Toilet Bowl" is still assumed (Trophy Room award, Payouts $10, draft pick 3.13, Rivalry,
+  Constitution): not changed yet.
   Playoffs = `RayMatchups/PlayoffBracket` (option A "neon bracket tree"; the page's Championship / Toilet Bowl buttons
   pick the bracket): season picker (every season), round columns with connector lines (the champion's path in pink,
   orange in the Toilet Bowl), a champion card (last place in the Toilet Bowl), placement games, and the selected

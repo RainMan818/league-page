@@ -40,7 +40,8 @@ const fromGame = (from) => (from ? Number(from.w ?? from.l) : null);
 
 /**
  * The bracket with its teams placed by seed instead of Sleeper's: `bySeed[k - 1]` is the roster ID of bracket seed k
- * (for the losers bracket, seed 1 = the worst team). Results are dropped. Only the main bracket path is reseeded;
+ * (losers bracket: seed 1 = the worst team in a Toilet Bowl, the best non-playoff team in a consolation bracket).
+ * Results are dropped. Only the main bracket path is reseeded;
  * placement games keep their "loser of / winner of" links.
  */
 export function reseed(bracket, bySeed) {
@@ -82,11 +83,23 @@ export function reseed(bracket, bySeed) {
  * Bracket view: games with scores and status, a tree layout for the main path, placement games and the winner.
  * weeks: { [week]: raw Sleeper matchup entries } (only weeks that have started); seeds: { rosterID: overall seed }.
  * losers: the losers bracket. losersAdvance: in this league's losers bracket Sleeper records the LOWER score as the
- * winner (the Toilet Bowl: lose to move on); it's read from the results when there are any.
+ * winner (the Toilet Bowl: lose to move on); it's read from the results when there are any, otherwise from the season's
+ * setting (losersAdvanceDefault, see toiletBowlSetting). In a consolation bracket (the higher score moves on, the
+ * league's format from 2026) the final is for the first place after the playoff teams (7th of 12).
  */
+/**
+ * Whether a season's losers bracket is a Toilet Bowl (the lower score moves on) by its Sleeper setting: playoff_type
+ * 0 = Toilet Bowl, 1 = consolation bracket (the Dynasty league's switch for 2026 is the only change in that setting).
+ * Decided games still win over this (buildBracket reads the results).
+ */
+export const toiletBowlSetting = (settings) => Number(settings?.playoff_type ?? 0) !== 1;
+
+/** The losers bracket's name for the page's button and title. */
+export const losersBracketName = (view) => (view && !view.losersAdvance ? 'Consolation' : 'Toilet Bowl');
+
 export function buildBracket(bracket = [], {
     weeks = {}, playoffWeekStart = 15, roundType = 0, seeds = {}, losers = false, totalTeams = 12,
-    liveWeek = null, lastScored = 99, losersAdvanceDefault = true,
+    liveWeek = null, lastScored = 99, losersAdvanceDefault = true, playoffTeams = Math.round(totalTeams / 2),
 } = {}) {
     if (!bracket.length) return null;
     const rounds = Math.max(...bracket.map((m) => m.r));
@@ -143,7 +156,9 @@ export function buildBracket(bracket = [], {
         return fromEnd === 2 ? 'Quarterfinals' : `Round ${r}`;
     };
     for (const g of Object.values(games)) {
-        if (g.p && g.p > 1) g.label = `${ordinal(losers ? totalTeams - g.p : g.p)} place`;
+        // place games (p = 3, 5, ...): in the Toilet Bowl Sleeper counts from the bottom, in a consolation bracket from
+        // the first place after the playoff teams
+        if (g.p && g.p > 1) g.label = `${ordinal(!losers ? g.p : losersAdvance ? totalTeams - g.p : playoffTeams + g.p)} place`;
         else g.label = roundName(g.round);
     }
 

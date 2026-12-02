@@ -51,6 +51,8 @@
     }
 
     let selection = 'regular';
+    // AAA-Raymond: the losers bracket's name for the shown season (PlayoffBracket): Consolation from 2026, Toilet Bowl before
+    let losersName = 'Consolation';
 </script>
 
 <style>
@@ -98,7 +100,7 @@
                     </Button>
                     <!-- Losers Bracket -->
                     <Button class="selectionButtons" onclick={() => changeSelection('losers')} variant="{selection == 'losers' ? "raised" : "outlined"}">
-                        <Label>Toilet Bowl</Label>
+                        <Label>{losersName}</Label>
                     </Button>
                 </Group>
             {/if}
@@ -114,6 +116,6 @@
     <!-- {promise has processed -->
     <!-- AAA-Raymond: shown before the playoffs too (today's seeds), not only once Sleeper has scores -->
     {#if selection == 'champions' || selection == 'losers'}
-        <PlayoffBracket {queryWeek} {leagueTeamManagers} {players} bind:selection={selection} />
+        <PlayoffBracket {queryWeek} {leagueTeamManagers} {players} bind:selection={selection} bind:losersName={losersName} />
     {/if}
 {/if}
