@@ -82,6 +82,7 @@ test('money list: only prizes already paid, biggest first', () => {
     });
     const by = Object.fromEntries(after.map((t) => [t.rosterID, t.amount]));
     assert.deepEqual(by, { 12: 40, 9: 40, 1: 45, 4: 35, 6: 20, 3: 10, 10: 10 });
+    assert.equal(after.find((t) => t.rosterID === '10').prizes[0].label, 'Consolation winner'); // from 2026
     assert.equal(after[0].rosterID, '1');
     assert.equal(potSummary({ money: after }).paid, 200);
     assert.equal(PAYOUTS.division, 20);

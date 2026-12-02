@@ -3,7 +3,7 @@
 // - top score each week, weeks 1-14: $10 a week, paid when the week is final
 // - highest single-week score of the regular season, team with the top offensive / IDP player (regular season),
 //   each division winner: decided when the regular season is fully scored
-// - Toilet Bowl winner: decided by the losers bracket final
+// - Consolation winner (Toilet Bowl winner through 2025): decided by the losers bracket final
 // The money list counts only prizes already decided (Raymond's call); races show leaders until then.
 // Top players are credited to the team that has them on its roster now, with all their regular-season points
 // (bench weeks included). Plain functions, no site imports (tested in tests/payouts.test.js).
@@ -110,7 +110,7 @@ export const recordText = (r) => `${r.wins}-${r.losses}${r.ties ? `-${r.ties}` :
  * nothing left out (ties: paid first comes first). Weekly prizes count once final; season prizes once decided
  * (regularDone / toilet given). A tied week splits its $10.
  */
-export function moneyList({ weekly = [], regularDone = false, high = null, topOffense = null, topIdp = null, divisions = [], toilet = null }) {
+export function moneyList({ weekly = [], regularDone = false, high = null, topOffense = null, topIdp = null, divisions = [], toilet = null, toiletLabel = 'Consolation winner' }) {
     const teams = {};
     const add = (rosterID, kind, label, amount, order) => {
         const t = (teams[rosterID] ??= { rosterID, amount: 0, prizes: [], first: order });
@@ -128,7 +128,7 @@ export function moneyList({ weekly = [], regularDone = false, high = null, topOf
         if (topIdp) add(topIdp.rosterID, 'idp', 'Top IDP player', PAYOUTS.topIdp, 92);
         for (const d of divisions) add(d.rosterID, 'division', `Division ${d.division} winner`, PAYOUTS.division, 93);
     }
-    if (toilet) add(String(toilet), 'toilet', 'Toilet Bowl', PAYOUTS.toiletBowl, 99);
+    if (toilet) add(String(toilet), 'toilet', toiletLabel, PAYOUTS.toiletBowl, 99);
     // ties: the team that got paid first
     return Object.values(teams)
         .sort((a, b) => b.amount - a.amount || a.first - b.first)

@@ -283,10 +283,11 @@ export const SECTIONS = [
                 ],
             },
             {
-                title: 'Toilet Bowl',
+                title: 'Consolation bracket',
                 isNew: true,
                 blocks: [
-                    { p: 'The teams that miss the playoffs play the Toilet Bowl in Sleeper’s losers bracket, where the <b>lower score advances</b> each round. The Toilet Bowl winner gets <b>$10</b> and pick <b>3.13</b> in the next rookie draft.' },
+                    { p: 'The teams that miss the playoffs play a consolation bracket in Sleeper’s losers bracket, where the <b>higher score advances</b> each round. The consolation winner (7th place) gets <b>$10</b> and pick <b>3.13</b> in the next rookie draft.' },
+                    { note: 'This replaces the Toilet Bowl (the lower score advanced) from the 2026 season.' },
                 ],
             },
         ],
@@ -319,7 +320,7 @@ export const SECTIONS = [
                         },
                     },
                     { p: '<b>Max points for</b> is what a team would have scored with its best possible lineup every week. The <b>Pick</b> column on the <a href="/standings">Standings</a> page shows where each team would pick if the season ended today (playoff teams by seed until the playoffs are played), and the <a href="/drafts">Drafts</a> page shows the full projected board.' },
-                    { note: 'The Toilet Bowl winner also gets an extra pick at <b>3.13</b>, right after the last pick of round 3.' },
+                    { note: 'The consolation winner also gets an extra pick at <b>3.13</b>, right after the last pick of round 3.' },
                 ],
             },
         ],
@@ -396,7 +397,7 @@ export const SECTIONS = [
                             rows: [
                                 ['Top-scoring team each week (weeks 1–14)', '$10 a week ($140)'],
                                 ['Each division winner', '$20 each ($60)'],
-                                ['Toilet Bowl winner', '$10'],
+                                ['Consolation winner', '$10'],
                                 ['Highest single-week score of the regular season', '$10'],
                                 ['Team with the highest-scoring offensive player (regular season)', '$10'],
                                 ['Team with the highest-scoring IDP player (regular season)', '$10'],

@@ -297,7 +297,7 @@ const dynastyLeagueManagers = [
 /*   AAA-Raymond: LEAGUE PROFILES   */
 // Optional, one entry per league ID; every field is optional. leagueName / logo / homepageText replace the ones built
 // from Sleeper (siteTitle.js). houseRules = The Dynasty League's own rules: the Constitution page, the homepage Payouts
-// tab, the Toilet Bowl winner's extra 3rd-round pick, the points-wildcard playoff seed and the max-PF rookie draft
+// tab, the consolation winner's extra 3rd-round pick, the points-wildcard playoff seed and the max-PF rookie draft
 // order. Without them a league gets plain rules: division winners then best records, draft in reverse order of finish.
 // managers: [] or left out = the Managers pages use each team's Sleeper name and avatar (add bios like the list above).
 const LEAGUES = {

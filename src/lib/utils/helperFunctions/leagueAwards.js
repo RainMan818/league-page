@@ -6,6 +6,8 @@ import { awards } from '$lib/stores';
 // AAA-Raymond: past (finished) seasons' league info and brackets are saved in the browser (savedSeasons.js)
 import { leagueID } from '$lib/utils/leagueInfo';
 import { seasonJson, isFinishedLeague } from '$lib/AAA-Raymond/utils/savedSeasons.js';
+// AAA-Raymond (Dec 1): the losers bracket is a consolation bracket from 2026 (champion + last place), a Toilet Bowl before
+import { toiletBowlSetting, losersFinish } from '$lib/AAA-Raymond/utils/playoffBracket.js';
 
 export const getAwards = async () => {
 	if(get(awards).length) {
@@ -37,7 +39,8 @@ const getPodiums = async (previousSeasonID) => {
 			numDivisions,
 			playoffRounds,
 			toiletRounds,
-			leagueMetadata
+			leagueMetadata,
+			toiletBowl
 		} = previousSeasonData;
 
 		previousSeasonID = previousSeasonData.previousSeasonID;
@@ -57,8 +60,10 @@ const getPodiums = async (previousSeasonID) => {
 		const runnersUpMatch = winnersData.filter(m => m.r == playoffRounds && m.t1_from.l)[0];
 		const third = runnersUpMatch.w;
 
-		const toiletBowlMatch = losersData.filter(m => m.r == toiletRounds && (!m.t1_from || m.t1_from.w))[0];
-		const toilet = toiletBowlMatch.w
+		// AAA-Raymond: Toilet Bowl seasons give { toilet }, consolation seasons { consolation, last } (losersFinish)
+		const losersEnd = toiletBowl
+			? { toilet: (losersData.filter(m => m.r == toiletRounds && (!m.t1_from || m.t1_from.w))[0])?.w }
+			: losersFinish(losersData, false);
 
 		if(!champion) {
 			continue;
@@ -70,7 +75,7 @@ const getPodiums = async (previousSeasonID) => {
 			second,
 			third,
 			divisions: divisionArr,
-			toilet
+			...losersEnd
 		}
 		podiums.push(podium);
 	}
@@ -108,7 +113,8 @@ const getPreviousLeagueData = async (previousSeasonID) => {
 		previousSeasonID,
 		playoffRounds,
 		toiletRounds,
-		leagueMetadata: prevLeagueData.metadata
+		leagueMetadata: prevLeagueData.metadata,
+		toiletBowl: toiletBowlSetting(prevLeagueData.settings)
 	}
 }
 

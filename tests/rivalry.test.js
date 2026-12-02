@@ -68,3 +68,20 @@ test('playoff labels: quarterfinal without byes, placement games by place', () =
     const fifth = [{ m: 1, r: 1, t1: 2, t2: 3 }, { m: 4, r: 2, p: 5, t1: 1, t2: 4, w: 1, l: 4 }];
     assert.equal(rivalryMeetings(s(fifth, { 16: pts(100, 95) }))[0].label, '5th place game');
 });
+
+test('consolation-bracket games (from 2026) count, in the overall record but not the playoff one', () => {
+    // 2026: roster 1 beats roster 4 in the consolation final (week 17), after a regular-season loss
+    const s2026 = season(2026, { 3: week(2, 200, 250), 17: [{ roster_id: 1, points: 230.5 }, { roster_id: 4, points: 201.25 }] }, {
+        consolationBracket: [{ m: 1, r: 1, t1: 1, t2: 9, w: 1, l: 9 }, { m: 3, r: 2, t1: 4, t2: 7, w: 4, l: 7 }, { m: 6, r: 3, p: 1, t1: 1, t2: 4, w: 1, l: 4 }],
+        playoffTeams: 6,
+    });
+    const m = rivalryMeetings([s2026]);
+    const cons = m.find((x) => x.kind === 'consolation');
+    assert.deepEqual([cons.label, cons.week, cons.a, cons.b, cons.winner], ['Consolation final', 17, 230.5, 201.25, 'a']);
+    const sum = rivalrySummary(m);
+    assert.deepEqual(sum.overall, { a: 1, b: 1, t: 0 });
+    assert.deepEqual(sum.playoffs, { a: 0, b: 0, t: 0 });
+    // place games are named by place: p 3 -> 9th, p 5 -> 11th
+    const place = rivalryMeetings([{ ...s2026, consolationBracket: [{ m: 7, r: 3, p: 3, t1: 1, t2: 4, w: 4, l: 1 }] }]).find((x) => x.kind === 'consolation');
+    assert.equal(place.label, '9th place game');
+});

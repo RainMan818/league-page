@@ -2,7 +2,8 @@
   Homepage "Payouts" tab (design canvas option B, Nov 16): the Constitution's in-season prizes for this season.
   Money list (only prizes already paid: final weeks, then the season prizes once decided), the top score of each
   week (paid / live / to come), and the season-long races: highest single week (leader only), top offensive and IDP
-  players (top 3; credited to the team that has him now), division leaders, Toilet Bowl.
+  players (top 3; credited to the team that has him now), division leaders, the consolation winner (the Toilet Bowl
+  winner through 2025).
   Data: standings (final weeks' scores, records), the league's matchups (the live week), /api/fetch_trending (every
   player's league points, cached on the server; shared with the Players page) and, once the playoffs start, the
   losers bracket. Math in utils/payouts.js.
@@ -17,6 +18,7 @@
   import { bracketIsSet } from "../../utils/draftOrder.js";
   import { entriesByWeek } from "../../utils/matchupEntries.js";
   import { toiletBowl } from "../../utils/seasonAwards.js";
+  import { toiletBowlSetting } from "../../utils/playoffBracket.js";
   import { lastFantasyWeek } from "../../utils/playerCard.js";
   import { posColor } from "../../utils/positions.js";
   import {
@@ -88,7 +90,9 @@
         ? toiletBowl({ losersBracket: bracket, weeks: byWeek, playoffWeekStart: settings.playoff_week_start, playoffRoundType: settings.playoff_round_type ?? 0 })
         : null;
 
-      const money = moneyList({ weekly, regularDone, high, topOffense: offense?.[0], topIdp: idp?.[0], divisions, toilet: toilet?.rosterID });
+      // the losers bracket's prize: the consolation winner from 2026 (the final's winner either way), the Toilet Bowl before
+      const losersPrize = toiletBowlSetting(settings) ? "Toilet Bowl winner" : "Consolation winner";
+      const money = moneyList({ weekly, regularDone, high, topOffense: offense?.[0], topIdp: idp?.[0], divisions, toilet: toilet?.rosterID, toiletLabel: losersPrize });
       v = {
         teams,
         players,
@@ -105,6 +109,7 @@
         weeksPaid: weekly.filter((w) => w.status === "paid").length,
         regularSeasonLength,
         toiletWeek: lastFantasyWeek(settings),
+        losersPrize,
         playersThrough: trending?.through ?? null,
       };
       status = "ready";
@@ -260,7 +265,7 @@
 
           <div class="rr-race">
             <div class="rr-raceHead">
-              <span class="rr-raceName">Toilet Bowl winner</span>
+              <span class="rr-raceName">{v.losersPrize}</span>
               <span class="rr-raceTag">{v.toilet ? "Winner" : "Playoffs"}</span>
             </div>
             <div class="rr-raceBody">

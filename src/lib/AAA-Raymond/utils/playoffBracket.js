@@ -94,6 +94,23 @@ export function reseed(bracket, bySeed) {
  */
 export const toiletBowlSetting = (settings) => Number(settings?.playoff_type ?? 0) !== 1;
 
+/**
+ * How a losers bracket ended, from Sleeper's results (it records the team that moved on as w):
+ *  Toilet Bowl  -> { toilet: rosterID }            the final's "winner" lost all the way down (last place)
+ *  consolation  -> { consolation: rosterID, last }  the final's winner (best non-playoff finish) and the loser of
+ *                                                   the lowest place game (last place)
+ * Values are null until decided. `toiletBowl` from toiletBowlSetting(settings).
+ */
+export function losersFinish(losersBracket = [], toiletBowl = true) {
+    const games = Array.isArray(losersBracket) ? losersBracket : [];
+    const final = games.find((m) => m.p === 1) ?? null;
+    const id = (v) => (v != null ? String(v) : null);
+    if (toiletBowl) return { toilet: id(final?.w) };
+    const placeGames = games.filter((m) => m.p > 1);
+    const bottom = placeGames.length ? placeGames.reduce((a, b) => (b.p > a.p ? b : a)) : null;
+    return { consolation: id(final?.w), last: id(bottom?.l) };
+}
+
 /** The losers bracket's name for the page's button and title. */
 export const losersBracketName = (view) => (view && !view.losersAdvance ? 'Consolation' : 'Toilet Bowl');
 

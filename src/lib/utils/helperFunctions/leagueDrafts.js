@@ -64,8 +64,9 @@ export const getUpcomingDraft = async () => {
 		draftOrder = buildRes.draftOrder;
 	}
 
-	// AAA-Raymond: the Toilet Bowl winner's extra pick (3.13). It comes from this season's Toilet Bowl while the next
-	// draft is still a projection, or from last season's once Sleeper has set up the new draft.
+	// AAA-Raymond: the losers bracket winner's extra pick (3.13; the consolation winner from 2026). It comes from this
+	// season's losers bracket while the next draft is still a projection, or from last season's once Sleeper has set
+	// up the new draft.
 	let extraPicks = [];
 	// (AAA-Raymond: a Dynasty League house rule; other leagues have no extra pick)
 	if(houseRules && year >= TOILET_BOWL_PICK.firstDraft) {

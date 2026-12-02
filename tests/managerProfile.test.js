@@ -70,6 +70,15 @@ test('trophies: unnamed division winners are division champions; the best record
     assert.deepEqual(managerTrophies(awards, (rid) => String(rid) === '11').map((x) => [x.year, x.kind]), [[2022, 'regular'], [2022, 'division']]);
 });
 
+test('trophies: consolation seasons give a Consolation Champion and Last Place', () => {
+    const awards = [
+        { year: 2026, champion: 1, second: 2, third: 3, consolation: 7, last: 9, divisions: [] },
+        { year: 2025, champion: 2, second: 1, third: 3, toilet: 9, divisions: [] },
+    ];
+    assert.deepEqual(managerTrophies(awards, (rid) => rid === 7).map((t) => [t.year, t.title]), [[2026, 'Consolation Champion']]);
+    assert.deepEqual(managerTrophies(awards, (rid) => rid === 9).map((t) => [t.year, t.title]), [[2025, 'Toilet Bowl'], [2026, 'Last Place']]);
+});
+
 test('record book places', () => {
     const a = managerRecords(records, 'a', owns('a'));
     assert.deepEqual(a.map((r) => [r.label, r.rankText, r.value]), [

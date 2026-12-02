@@ -12,6 +12,7 @@ import { getLeagueData, getLeagueRosters, getNflState, loadPlayers, waitForAll }
 import { getWeeklyMatchupEntries } from './weeklyMatchups.js';
 import { sleeperJson } from './sleeperFetch.js';
 import { seasonAwards, roundWeeks, playoffRecapEntries, playoffRoundName } from './seasonAwards.js';
+import { toiletBowlSetting } from './playoffBracket.js';
 
 // bump when the award math changes, so browsers drop results saved by the old version
 const CACHE_VERSION = 12; // 9: optimal best-lineup math (max PF); 10: "wild card round" wording; 11: no defenders in leagues without IDP;
@@ -195,6 +196,7 @@ async function computeSeasonAwards(id, leagueData) {
         rosters,
         winnersBracket: winnersBracket ?? [],
         losersBracket: losersBracket ?? [],
+        toiletBowl: toiletBowlSetting(leagueData.settings), // a consolation bracket from 2026
         transactions: transactionWeeks.flat(),
         players: playersInfo?.players ?? {},
     });

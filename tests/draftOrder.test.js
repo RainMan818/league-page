@@ -52,7 +52,7 @@ test('teams from Sleeper rosters', () => {
     assert.deepEqual(t, { rosterID: '4', wins: 9, losses: 5, ties: 0, fpts: 3540.64, fptsAgainst: 0, potentialPoints: 4272.05, division: 3 });
 });
 
-test("Toilet Bowl winner: the last round's main game, once played", () => {
+test("losers bracket winner (consolation winner from 2026): the last round's main game, once played", () => {
     const losers = [
         { r: 1, m: 1, t1: 7, t2: 10, w: 10, l: 7 },
         { r: 2, m: 3, t1_from: { w: 1 }, t2: 12, w: null },

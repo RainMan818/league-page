@@ -105,10 +105,24 @@
       { title: "Most Efficient Manager", icon: "psychology", tone: "good", why: "Best lineup efficiency in playoff games (points ÷ max points)",
         team: p.mostEfficient?.rosterID, stat: p.mostEfficient && `${(p.mostEfficient.efficiency * 100).toFixed(1)}%`,
         sub: p.mostEfficient && `${pts(p.mostEfficient.points)} of ${pts(p.mostEfficient.max)} possible over ${p.mostEfficient.games} game${p.mostEfficient.games === 1 ? "" : "s"}` },
-      { title: "Toilet Bowl", icon: "wc", tone: "bad", why: "Lost every game of the consolation bracket to finish last",
-        team: p.toiletBowl?.rosterID, stat: p.toiletBowl?.record && record(p.toiletBowl.record.wins, p.toiletBowl.record.losses, p.toiletBowl.record.ties),
-        sub: p.toiletBowl && `Lost the final ${pts(p.toiletBowl.points)}–${pts(p.toiletBowl.opponentPts)} to ${name(p.toiletBowl.opponent)}, week ${p.toiletBowl.week}`,
-        empty: "The Toilet Bowl isn't decided yet" },
+      // the losers bracket: a consolation bracket from 2026 (champion + last place), a Toilet Bowl before
+      ...(p.consolation
+        ? [
+            { title: "Consolation Champion", icon: "military_tech", tone: "good", why: "Won the consolation bracket: the best finish outside the playoffs",
+              team: p.consolation.champion?.rosterID, stat: p.consolation.champion?.record && record(p.consolation.champion.record.wins, p.consolation.champion.record.losses, p.consolation.champion.record.ties),
+              sub: p.consolation.champion && `Beat ${name(p.consolation.champion.opponent)} ${pts(p.consolation.champion.points)}–${pts(p.consolation.champion.opponentPts)} in the final, week ${p.consolation.champion.week}`,
+              empty: "The consolation bracket isn't decided yet" },
+            { title: "Last Place", icon: "wc", tone: "bad", why: "Lost the last-place game of the consolation bracket",
+              team: p.consolation.last?.rosterID, stat: p.consolation.last?.record && record(p.consolation.last.record.wins, p.consolation.last.record.losses, p.consolation.last.record.ties),
+              sub: p.consolation.last && `Lost ${pts(p.consolation.last.points)}–${pts(p.consolation.last.opponentPts)} to ${name(p.consolation.last.opponent)}, week ${p.consolation.last.week}`,
+              empty: "Last place isn't decided yet" },
+          ]
+        : [
+            { title: "Toilet Bowl", icon: "wc", tone: "bad", why: "Lost every game of the consolation bracket to finish last",
+              team: p.toiletBowl?.rosterID, stat: p.toiletBowl?.record && record(p.toiletBowl.record.wins, p.toiletBowl.record.losses, p.toiletBowl.record.ties),
+              sub: p.toiletBowl && `Lost the final ${pts(p.toiletBowl.points)}–${pts(p.toiletBowl.opponentPts)} to ${name(p.toiletBowl.opponent)}, week ${p.toiletBowl.week}`,
+              empty: "The Toilet Bowl isn't decided yet" },
+          ]),
       { title: "Cinderella", icon: "auto_awesome", tone: "good", why: "Lowest seed (no bye) to go the furthest",
         team: p.cinderella?.rosterID, stat: p.cinderella && `${ordinal(p.cinderella.seed)} seed`, sub: p.cinderella && cinderellaText(p.cinderella) },
       { title: "Biggest Upset", icon: "whatshot", tone: "hot", why: "Playoff win with the biggest seed gap",
@@ -282,7 +296,7 @@
 
     {#if r.allLeague?.length}
       <div class="rr-groupLabel">All-League Team</div>
-      <p class="rr-note">The top scorer at every lineup spot, counting all his points during the season.</p>
+      <p class="rr-note">The top scorer at every lineup spot, counting all his points on a league roster, bench included.</p>
       <div class="rr-card rr-lineup">
         {#each lineupColumns as column, c (c)}
           <div class="rr-lineupCol">

@@ -23,7 +23,7 @@ export const PAGES = {
         how: [
             'Every matchup with live scores; expand to view lineups.',
             { text: 'An M badge marks each team that beat the league median that week.', when: 'median' },
-            "Playoffs: the championship and Toilet Bowl brackets for every season, with each game's lineups.",
+            "Playoffs: the championship and consolation brackets (the Toilet Bowl before 2026) for every season, with each game's lineups.",
         ],
     },
     '/standings': {

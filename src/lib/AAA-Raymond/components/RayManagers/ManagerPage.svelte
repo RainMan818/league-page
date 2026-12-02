@@ -124,7 +124,7 @@
       .slice(0, 2)
       .toUpperCase();
   const hideImg = (e) => (e.currentTarget.style.display = "none");
-  const trophyIcon = (kind) => (kind === "champion" || kind === "regular" || kind === "division" ? "gold" : kind === "toilet" ? "dim" : "silver");
+  const trophyIcon = (kind) => (kind === "champion" || kind === "regular" || kind === "division" ? "gold" : kind === "toilet" || kind === "last" ? "dim" : "silver");
 </script>
 
 {#snippet navButtons(noScroll)}

@@ -3,7 +3,7 @@
   Replaces the template's Draft.svelte in src/lib/Drafts/index.svelte (one import line); same draftData input
   ({ draftOrder, draft, accuracy, reversalRound, draftType }).
   Upcoming draft: pick number + a cyan "→ owner" tag on picks that changed hands, plus extra picks outside Sleeper's
-  grid (draftData.extraPicks: the Toilet Bowl winner's 3.13) as a full-width strip after their round.
+  grid (draftData.extraPicks: the consolation winner's 3.13) as a full-width strip after their round.
   Previous drafts: pick number, position tag, player, NFL team, and "by <team>" when the pick was traded.
   Click a team's name (or a "by <team>" tag) to spotlight every pick that team made / owns on every board on the
   page (shared state in draftHighlight.svelte.js; DraftPicksPanel lists them). The small ↗ opens the manager page.
@@ -163,7 +163,7 @@
           {#if x.owner}
             <button type="button" class="rr-owner rr-extraOwner" title="Highlight {x.owner}'s picks" onclick={() => select(x.drafter)}>→ {x.owner}</button>
           {:else}
-            <span class="rr-extraTbd">TBD · decided by the Toilet Bowl final</span>
+            <span class="rr-extraTbd">TBD · decided by the consolation final</span>
           {/if}
         </div>
       {/each}

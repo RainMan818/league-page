@@ -1,7 +1,9 @@
 // Head-to-head between two managers for the Rivalry page (option A): every meeting (regular season and
 // championship-bracket playoff games), the series record, points, streak, biggest win and closest game.
 // Rivalry counts per MANAGER (like the manager pages): each season uses the roster that manager ran.
-// Toilet Bowl games are left out (there the lower score moves on). Plain functions (tests/rivalry.test.js).
+// Toilet Bowl games are left out (there the lower score moves on); consolation-bracket games (from 2026, the higher
+// score moves on) count as kind 'consolation': in the overall record, not the playoff one. Plain functions
+// (tests/rivalry.test.js).
 import { roundWeeks } from './playoffBracket.js';
 
 const pointsOf = (entries, rosterID) => {
@@ -24,9 +26,10 @@ const playoffLabel = (game, rounds, hasByes = false) => {
 /**
  * Every meeting, newest first.
  * seasons: [{ season, leagueID, rosterA, rosterB, playoffWeekStart, roundType, weeks: { [week]: entries },
- *             winnersBracket, current, lastScored, liveWeek }]
+ *             winnersBracket, current, lastScored, liveWeek, consolationBracket?, playoffTeams? }]
+ * (consolationBracket: the season's losers bracket when it's a consolation bracket, else left out.)
  * (rosterA / rosterB: the roster each manager ran that season; a season where either is missing is skipped.)
- * A meeting: { season, leagueID, week, weeks, kind: 'regular'|'playoff', label, a, b, winner: 'a'|'b'|'tie'|null,
+ * A meeting: { season, leagueID, week, weeks, kind: 'regular'|'playoff'|'consolation', label, a, b, winner: 'a'|'b'|'tie'|null,
  *              margin, live }. Live meetings (the week in progress) have winner null and don't count.
  */
 export function rivalryMeetings(seasons = []) {
@@ -66,6 +69,22 @@ export function rivalryMeetings(seasons = []) {
             if (st === 'upcoming') continue;
             const sum = (rid) => weeks.reduce((t, w) => t + (pointsOf(s.weeks?.[w], rid)?.points ?? 0), 0);
             push({ season: Number(s.season), leagueID: s.leagueID, week: weeks[0], weeks, kind: 'playoff', label: playoffLabel(g, rounds, hasByes), a: Math.round(sum(A) * 100) / 100, b: Math.round(sum(B) * 100) / 100, live: st === 'live' });
+        }
+
+        // consolation bracket (from 2026): its games are real wins and losses
+        const cons = s.consolationBracket ?? [];
+        const consRounds = Math.max(0, ...cons.map((g) => g.r));
+        const playoffTeams = Number(s.playoffTeams) || 6;
+        for (const g of cons) {
+            const teams = [String(g.t1), String(g.t2)];
+            if (!(teams.includes(A) && teams.includes(B))) continue;
+            const weeks = roundWeeks(g.r, consRounds, s.playoffWeekStart, s.roundType);
+            const st = g.w != null ? 'final' : status(weeks);
+            if (st === 'upcoming') continue;
+            const sum = (rid) => weeks.reduce((t, w) => t + (pointsOf(s.weeks?.[w], rid)?.points ?? 0), 0);
+            const n = playoffTeams + (g.p ?? 0);
+            const label = g.p === 1 ? 'Consolation final' : g.p > 1 ? `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : 'th'} place game` : `Consolation round ${g.r}`;
+            push({ season: Number(s.season), leagueID: s.leagueID, week: weeks[0], weeks, kind: 'consolation', label, a: Math.round(sum(A) * 100) / 100, b: Math.round(sum(B) * 100) / 100, live: st === 'live' });
         }
     }
     return out.sort((x, y) => y.season - x.season || y.week - x.week);

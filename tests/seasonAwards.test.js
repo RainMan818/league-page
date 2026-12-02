@@ -180,6 +180,23 @@ pweeks[15].push(S(7, { q4: 40, r4: 20, w4: 10, d4: 10, l4: 10 }), S(8, { q4: 50,
 const lb = [{ m: 1, r: 1, p: 1, t1: 7, t2: 8, w: 7, l: 8 }];
 const playoffInput = { ...base, regularSeasonLength: 14, playoffWeekStart: 15, weeks: pweeks, winnersBracket: wb, losersBracket: lb, rosters };
 
+test('consolation bracket (from 2026): the final\'s winner is consolation champion, the bottom game\'s loser last', () => {
+  // the higher score moves on: 8 beats 7 (120 to 90) in the final; 10 loses the 9th-place game (60 to 80)
+  const weeks = { ...pweeks, 15: [...pweeks[15], S(9, { q4: 40, r4: 20, w4: 10, d4: 5, l4: 5 }), S(10, { q4: 30, r4: 10, w4: 10, d4: 5, l4: 5 })] };
+  const cons = [{ m: 1, r: 1, p: 1, t1: 7, t2: 8, w: 8, l: 7 }, { m: 2, r: 1, p: 3, t1: 9, t2: 10, w: 9, l: 10 }];
+  const a = postseasonAwards({ ...playoffInput, weeks, losersBracket: cons, toiletBowl: false });
+  assert.equal(a.toiletBowl, null);
+  assert.equal(a.consolation.champion.rosterID, '8'); assert.equal(a.consolation.champion.points, 120);
+  assert.equal(a.consolation.champion.opponent, '7'); assert.equal(a.consolation.champion.opponentPts, 90);
+  assert.equal(a.consolation.last.rosterID, '10'); assert.equal(a.consolation.last.points, 60);
+  assert.equal(a.consolation.last.opponent, '9'); assert.equal(a.consolation.last.opponentPts, 80);
+  // not decided yet
+  const open = cons.map(({ w, l, ...m }) => m);
+  assert.deepEqual(postseasonAwards({ ...playoffInput, weeks, losersBracket: open, toiletBowl: false }).consolation, { champion: null, last: null });
+  // a Toilet Bowl season has no consolation entry
+  assert.equal(postseasonAwards(playoffInput).consolation, null);
+});
+
 test('seeds follow the league rule among bracket teams', () => {
   const { seeds, byes } = bracketGames(playoffInput);
   assert.deepEqual(seeds, { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 });

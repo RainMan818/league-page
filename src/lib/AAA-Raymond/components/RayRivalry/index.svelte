@@ -16,6 +16,7 @@
   import { getRosterIDFromManagerID, getRosterIDFromManagerIDAndYear, getTeamFromTeamManagers, getSeasonTeamFromTeamManagers } from "$lib/utils/helperFunctions/universalFunctions";
   import { leagueSeasons } from "../../utils/seasonData.js";
   import { seasonJson, seasonScores, isFinishedLeague } from "../../utils/savedSeasons.js";
+  import { toiletBowlSetting } from "../../utils/playoffBracket.js";
   import { sleeperJson } from "../../utils/sleeperFetch.js";
   import { rivalryMeetings, rivalrySummary } from "../../utils/rivalry.js";
   import { careerStats, managerTrophies, titleYears, winPct } from "../../utils/managerProfile.js";
@@ -101,18 +102,26 @@
           // playoff games between them, from the winners bracket (only once the playoffs have started)
           const playoffsStarted = !current || upTo >= playoffWeekStart;
           const winnersBracket = playoffsStarted ? (current ? await sleeperJson(`league/${id}/winners_bracket`) : await seasonJson(`league/${id}/winners_bracket`, finished)) : [];
-          const met = (winnersBracket ?? []).filter((g) => [String(g.t1), String(g.t2)].includes(String(rosterA)) && [String(g.t1), String(g.t2)].includes(String(rosterB)));
-          const rounds = Math.max(0, ...(winnersBracket ?? []).map((g) => g.r));
-          const playoffWeeks = [...new Set(met.flatMap((g) => {
-            const first = playoffWeekStart + (roundType === 2 ? 2 * (g.r - 1) : g.r - 1);
-            return roundType === 2 || (roundType === 1 && g.r === rounds) ? [first, first + 1] : [first];
-          }))].filter((w) => w <= Math.min(18, upTo));
+          // a consolation bracket (from 2026; the Toilet Bowl before is left out) counts too
+          const consolation = playoffsStarted && !toiletBowlSetting(ld.settings);
+          const consolationBracket = consolation ? (current ? await sleeperJson(`league/${id}/losers_bracket`) : await seasonJson(`league/${id}/losers_bracket`, finished)) : [];
+          const bothIn = (g) => [String(g.t1), String(g.t2)].includes(String(rosterA)) && [String(g.t1), String(g.t2)].includes(String(rosterB));
+          const gameWeeks = (bracket) => {
+            const rounds = Math.max(0, ...(bracket ?? []).map((g) => g.r));
+            return (bracket ?? []).filter(bothIn).flatMap((g) => {
+              const first = playoffWeekStart + (roundType === 2 ? 2 * (g.r - 1) : g.r - 1);
+              return roundType === 2 || (roundType === 1 && g.r === rounds) ? [first, first + 1] : [first];
+            });
+          };
+          const playoffWeeks = [...new Set([...gameWeeks(winnersBracket), ...gameWeeks(consolationBracket)])].filter((w) => w <= Math.min(18, upTo));
           const weekList = [...regularWeeks, ...playoffWeeks];
           const data = await waitForAll(...weekList.map(weekData));
           input.push({
             season: s.season, leagueID: id, rosterA, rosterB, playoffWeekStart, roundType, current, lastScored, liveWeek,
             weeks: Object.fromEntries(weekList.map((w, i) => [w, data[i] ?? []])),
             winnersBracket: winnersBracket ?? [], // the whole bracket (round names count from the final)
+            consolationBracket: consolationBracket ?? [],
+            playoffTeams: Number(ld.settings?.playoff_teams) || 6,
           });
         })
       );
@@ -190,7 +199,7 @@
   });
   const facts = $derived.by(() => {
     if (!s?.count) return [];
-    const when = (m) => `${m.season} ${m.kind === "playoff" ? m.label.toLowerCase() : `week ${m.week}`}`;
+    const when = (m) => `${m.season} ${m.kind !== "regular" ? m.label.toLowerCase() : `week ${m.week}`}`;
     const score = (m) => `${fmt(m.a)}–${fmt(m.b)}`;
     const by = (m) => (m.winner === "tie" ? "Tie" : `${sideName(m.winner)} by ${fmt(m.margin)}`);
     return [
@@ -319,7 +328,7 @@
           {@const ta = teamIn(rosterOf(one, m.season), m.season)}
           {@const tb = teamIn(rosterOf(two, m.season), m.season)}
           <button type="button" class="rr-meeting" class:rr-playoff={m.kind === "playoff"} class:rr-selected={selectedKey === k} aria-expanded={selectedKey === k && lineupOpen} onclick={() => select(m)}>
-            <span class="rr-when"><b>{m.season} · Wk {m.weeks.join("–")}</b><span class="rr-tag">{m.live ? "Live" : m.kind === "playoff" ? `Playoffs · ${m.label}` : "Regular season"}</span></span>
+            <span class="rr-when"><b>{m.season} · Wk {m.weeks.join("–")}</b><span class="rr-tag">{m.live ? "Live" : m.kind === "playoff" ? `Playoffs · ${m.label}` : m.kind === "consolation" ? `Consolation · ${m.label}` : "Regular season"}</span></span>
             <span class="rr-tName rr-tA" class:rr-won={m.winner === "a"}>{ta?.name ?? short(one)}</span>
             <b class="rr-pts rr-ptsA" class:rr-won={m.winner === "a"}>{fmt(m.a)}</b>
             <span class="rr-vs">vs</span>

@@ -73,14 +73,16 @@ export function leagueDraftOrder(teams = [], { playoffTeams = 6, bracket = [], h
 }
 
 /**
- * The Toilet Bowl winner's extra pick (Constitution 7.4 / 8.2, new for 2026): pick 3.13, right after round 3,
- * starting with the 2027 rookie draft (the first one after a Toilet Bowl under the rule).
+ * The losers bracket winner's extra pick (Constitution 7.4 / 8.2, new for 2026): pick 3.13, right after round 3,
+ * starting with the 2027 rookie draft. The 2026 losers bracket is a consolation bracket (the higher score moves on),
+ * so it goes to the consolation winner (Raymond, Dec 1; the name TOILET_BOWL_PICK is kept for the code).
  */
-export const TOILET_BOWL_PICK = { round: 3, firstDraft: 2027, label: 'Toilet Bowl winner' };
+export const TOILET_BOWL_PICK = { round: 3, firstDraft: 2027, label: 'Consolation winner' };
 
 /**
- * Toilet Bowl winner from Sleeper's losers bracket, the same way the Trophy Room reads it (leagueAwards.js): the
- * winner of the last round's main game (lower score advances in this league). null until that game is played.
+ * The losers bracket's winner, the same way the Trophy Room reads it (leagueAwards.js): the winner of the last round's
+ * main game, i.e. the team Sleeper moved on (the consolation winner from 2026; the Toilet Bowl's "winner", the lower
+ * score, before). null until that game is played.
  */
 export function toiletBowlWinner(losersBracket = []) {
     const games = Array.isArray(losersBracket) ? losersBracket : [];

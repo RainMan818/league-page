@@ -169,8 +169,14 @@ All data comes live from the public Sleeper API.
   titled "7th place" with "Consolation winner"), place games count up (9th, 11th), and before the playoffs the 7th and 8th seeds get the
   byes. `toiletBowlSetting(settings)` gives the default; decided games still win (buildBracket reads them). The
   page's second button says the shown season's name (`losersName`, bound from PlayoffBracket): Consolation /
-  Toilet Bowl. Elsewhere "Toilet Bowl" is still assumed (Trophy Room award, Payouts $10, draft pick 3.13, Rivalry,
-  Constitution): not changed yet.
+  Toilet Bowl. **The rest of the site follows it too** (Raymond, Dec 1): the consolation winner (7th) gets the old
+  prize ($10 on Payouts, "Consolation winner"; the 3.13 pick, `TOILET_BOWL_PICK.label`; Sleeper records the team
+  that moved on as `w` in both formats, so the winner logic is the same); the Trophy Room shows "Consolation
+  Champion" + "Last Place" (loser of the lowest place game) from 2026 (`consolationFinish` in seasonAwards.js, input
+  `toiletBowl`; no cache bump: past seasons are unchanged) and the Toilet Bowl award before; manager trophy cases get
+  `consolation` / `last` podium keys (leagueAwards.js via `losersFinish`, TROPHIES in managerProfile.js); Rivalry
+  counts consolation games (kind 'consolation': overall record, not playoffs; one losers_bracket request per
+  consolation season once its playoffs start); the Constitution's section is "Consolation bracket".
   Playoffs = `RayMatchups/PlayoffBracket` (option A "neon bracket tree"; the page's Championship / Toilet Bowl buttons
   pick the bracket): season picker (every season), round columns with connector lines (the champion's path in pink,
   orange in the Toilet Bowl), a champion card (last place in the Toilet Bowl), placement games, and the selected

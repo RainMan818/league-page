@@ -11,7 +11,9 @@
 //                     entry = { roster_id, matchup_id, points, starters, starters_points, players, players_points }
 //   rosters           [{ rosterID, wins, losses, ties, fpts, division }] final regular-season records
 //   winnersBracket    /league/<id>/winners_bracket
-//   losersBracket     /league/<id>/losers_bracket (a toilet bowl here: the lower score "wins" and advances)
+//   losersBracket     /league/<id>/losers_bracket (a Toilet Bowl through 2025: the lower score "wins" and advances;
+//                     a consolation bracket from 2026: the higher score advances)
+//   toiletBowl        whether the losers bracket is a Toilet Bowl (toiletBowlSetting(settings); default true)
 //   pickValues        optional { round: points } for traded draft picks (default PICK_VALUES in pickValues.js)
 //   transactions      raw /league/<id>/transactions/<leg> for legs 1..regularSeasonLength, concatenated
 //   players           the site's player map (fn, ln, pos, positions, experience)
@@ -19,7 +21,7 @@
 // Scoring rule used throughout: player awards count points scored in a starting lineup, so they reward the
 // managers who actually played those guys (Bench Legend is the exception: points scored on the bench).
 // Trade of the Year is another exception: it counts everything a traded player scored after the trade. The
-// All-League Team is the third (Raymond, Nov 18): every point a player scored during the season
+// All-League Team is the third (Raymond, Nov 18): every point a player scored on a league roster, bench included
 // (Sleeper's matchups only list rostered players, so weeks as a free agent don't count).
 
 import { predictScores } from './predictOptimalScore.js';
@@ -567,7 +569,9 @@ export function postseasonAwards(input) {
         third: thirdGame?.done ? { rosterID: thirdGame.winner, seed: seeds[thirdGame.winner], points: scoreOf(thirdGame, thirdGame.winner) } : null,
         cinderella,
         biggestUpset,
-        toiletBowl: toiletBowl(input),
+        // the losers bracket: a Toilet Bowl through 2025, a consolation bracket from 2026 (Raymond, Dec 1)
+        toiletBowl: input.toiletBowl === false ? null : toiletBowl(input),
+        consolation: input.toiletBowl === false ? consolationFinish(input) : null,
         mostEfficient: coach && { rosterID: coach.rosterID, efficiency: coach.points / coach.max, points: coach.points, max: coach.max, games: coach.games },
         scoringLeader: leader && { rosterID: leader.rosterID, perGame: leader.points / leader.games, games: leader.games, points: leader.points },
         offMvp: topIn(totals, OFFENSE),
@@ -582,17 +586,37 @@ export function postseasonAwards(input) {
  * (p = 1) is the team that lost all the way down. null until that game is decided.
  */
 export function toiletBowl({ losersBracket = [], weeks = {}, playoffWeekStart, playoffRoundType = 0, rosters = [] }) {
-    const totalRounds = Math.max(0, ...losersBracket.map((m) => m.r));
     const final = losersBracket.find((m) => m.p === 1);
-    if (!final || final.w == null || final.l == null) return null;
-    const gameWeeks = roundWeeks(final.r, totalRounds, playoffWeekStart, playoffRoundType);
+    return losersGame(final, final?.w, { losersBracket, weeks, playoffWeekStart, playoffRoundType, rosters });
+}
+
+/**
+ * One decided losers-bracket game from `side`'s point of view: { rosterID, opponent, points, opponentPts, week,
+ * record (regular season) }. null when the game isn't decided.
+ */
+function losersGame(game, side, { losersBracket = [], weeks = {}, playoffWeekStart, playoffRoundType = 0, rosters = [] }) {
+    if (!game || game.w == null || game.l == null || side == null) return null;
+    const totalRounds = Math.max(0, ...losersBracket.map((m) => m.r));
+    const gameWeeks = roundWeeks(game.r, totalRounds, playoffWeekStart, playoffRoundType);
     const score = (id) => sum(gameWeeks.map((w) => num((weeks[w] ?? []).find((e) => String(e.roster_id) === id)?.points)));
-    const rosterID = String(final.w), opponent = String(final.l);
+    const rosterID = String(side), opponent = String(String(game.w) === rosterID ? game.l : game.w);
     const rec = rosters.find((r) => String(r.rosterID) === rosterID);
     return {
         rosterID, opponent, points: score(rosterID), opponentPts: score(opponent), week: gameWeeks[0],
         record: rec ? { wins: rec.wins, losses: rec.losses, ties: rec.ties } : null,
     };
+}
+
+/**
+ * Consolation bracket (from 2026; the higher score moves on): { champion, last }, the final's winner (the best finish
+ * outside the playoffs) and the loser of the lowest place game (last place), each like toiletBowl() or null.
+ */
+export function consolationFinish(input) {
+    const games = input.losersBracket ?? [];
+    const final = games.find((m) => m.p === 1);
+    const places = games.filter((m) => m.p > 1);
+    const bottom = places.length ? places.reduce((a, b) => (b.p > a.p ? b : a)) : null;
+    return { champion: losersGame(final, final?.w, input), last: losersGame(bottom, bottom?.l, input) };
 }
 
 /** Both award groups for one season. `post` is null until the championship has a winner. */

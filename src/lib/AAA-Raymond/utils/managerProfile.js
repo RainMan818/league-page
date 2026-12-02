@@ -48,11 +48,14 @@ const TROPHIES = {
     second: { title: 'Runner-up', order: 3 },
     third: { title: 'Third Place', order: 4 },
     toilet: { title: 'Toilet Bowl', order: 5 },
+    // from 2026 the losers bracket is a consolation bracket (Raymond, Dec 1)
+    consolation: { title: 'Consolation Champion', order: 5 },
+    last: { title: 'Last Place', order: 6 },
 };
 
 /**
  * Season podium finishes for one manager, best first, then newest first.
- * awards: getAwards() podiums [{ year, champion, second, third, toilet, divisions: [{ name, rosterID, wins, points }] }]
+ * awards: getAwards() podiums [{ year, champion, second, third, toilet | consolation + last, divisions: [{ name, rosterID, wins, points }] }]
  * tookOver: year the manager took over the team (leagueInfo.js), so older finishes are marked `former`.
  * divisions holds each division's winner (Sleeper's divisions here have no names: "Division Champion"). The regular
  * season champion is the division winner with the best record, points for breaking ties (the 1 seed). A league

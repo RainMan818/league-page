@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from 'assert/strict';
 import { test } from 'node:test';
-import { buildBracket, reseed, seedOrder, sourceLabel, defaultGame, roundWeeks, toiletBowlSetting, losersBracketName } from '../src/lib/AAA-Raymond/utils/playoffBracket.js';
+import { buildBracket, reseed, seedOrder, sourceLabel, defaultGame, roundWeeks, toiletBowlSetting, losersBracketName, losersFinish } from '../src/lib/AAA-Raymond/utils/playoffBracket.js';
 
 // the real 2025 brackets (league 1181324955627573248) and playoff scores
 const WB = [
@@ -88,6 +88,16 @@ test('a consolation bracket (from 2026): the higher score moves on, places count
     assert.equal(toiletBowlSetting({ playoff_type: 0 }), true);
     assert.equal(toiletBowlSetting({ playoff_type: 1 }), false);
     assert.equal(toiletBowlSetting(undefined), true);
+});
+
+test('how a losers bracket ended: Toilet Bowl last place, or consolation champion and last place', () => {
+    // 2025's bracket: p 1 final 10 v 11 (11 "won" = last place), p 3 for 9th/10th, p 5 for 7th/8th
+    assert.deepEqual(losersFinish(LB, true), { toilet: '11' });
+    // read as a consolation bracket: the final's winner is the champion, the p 5 game's loser finishes last
+    const p5 = LB.find((m) => m.p === 5);
+    assert.deepEqual(losersFinish(LB, false), { consolation: '11', last: String(p5.l) });
+    const blank = LB.map(({ w, l, ...m }) => ({ ...m, w: null, l: null }));
+    assert.deepEqual(losersFinish(blank, false), { consolation: null, last: null });
 });
 
 test('before the playoffs: teams come from the seeds, not Sleeper\'s placeholder', () => {
