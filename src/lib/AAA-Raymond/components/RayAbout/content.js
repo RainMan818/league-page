@@ -52,8 +52,8 @@ export const PAGES = {
     '/rosters': {
         what: 'In depth team details.',
         how: [
-            { text: "Each team's starting lineup, depth chart and future draft picks.", when: 'dynasty' },
-            { text: "Each team's starting lineup and depth chart.", when: '!dynasty' },
+            { text: "Each team's current lineup, depth chart and future draft picks.", when: 'dynasty' },
+            { text: "Each team's current lineup and depth chart.", when: '!dynasty' },
             'See a team\'s positional scoring & age compares with the rest of the league.',
             "View the team depth chart based on rest-of-season projections.",
         ],

@@ -322,7 +322,7 @@
 
       <div class="rr-grid">
         <section class="rr-card rr-lineup">
-          <div class="rr-cardHead"><h2>Starting lineup</h2><span class="rr-muted">Sleeper lineup</span></div>
+          <div class="rr-cardHead"><h2>Current lineup</h2><span class="rr-muted">Sleeper lineup</span></div>
           <div class="rr-lineupRows">
             {#each view.lineup as r, i (i)}
               <div class="rr-lineRow" class:rr-empty={r.empty} class:rr-divider={r.divider}>

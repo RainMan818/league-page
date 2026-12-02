@@ -2,7 +2,7 @@
   /manager?manager=N (option A "profile dashboard"): previous / All managers / next bar on top (again at the
   bottom), banner (photo, team, facts, bio), five stat
   tiles, then a trophy case + league records and the profile (philosophy, desire to trade, favorite player, rival)
-  and season-by-season charts (SeasonCharts) on the left, and the starting lineup + recent moves on the right.
+  and season-by-season charts (SeasonCharts) on the left, and the current lineup (Sleeper's; heading renamed from "Starting lineup" Dec 2) + recent moves on the right.
   Same props as the template's Manager.svelte
   (swapped in via components.js). Numbers from utils/managerProfile.js; nothing here fetches new Sleeper data
   beyond the cached helpers the page already used (players, standings).
@@ -301,7 +301,7 @@
     <div class="rr-col">
       {#if !b.until}
         <section class="rr-card">
-          <h2 class="rr-h">Starting lineup</h2>
+          <h2 class="rr-h">Current lineup</h2>
           {#if !playersInfo}
             <p class="rr-muted">Loading players…</p>
           {:else if lineup}

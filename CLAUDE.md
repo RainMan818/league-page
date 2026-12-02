@@ -240,7 +240,7 @@ All data comes live from the public Sleeper API.
 - **Rosters** — `RayRosters/index.svelte` (option B, revised; rendered by `src/routes/rosters/+page.svelte`). Team
   strip in seed order (URL `?team=<rosterID>`, remembered in localStorage `rr-rosters-team`; "All teams" shows the old
   `RosterAnalysis` table and charts), then one team: header (manager, record, seed, PF; players, taxi / IR, future
-  picks), starting lineup (Sleeper's current lineup, slot chips softly tinted in the position colors, flex slots as
+  picks), "Current lineup" (Sleeper's current lineup; heading was "Starting lineup" until Dec 2, slot chips softly tinted in the position colors, flex slots as
   gradients, no points), position breakdown (points per week by player position and by lineup slot from the Standings
   position averages, then average age, each with the league average and rank, pink = highest / cyan = lowest; then
   "Player count", with the league average only: no rank or shading, Raymond, Nov 18), depth chart and draft picks. Depth chart "starting" = the best lineup from **season-level** projections:
@@ -256,7 +256,8 @@ All data comes live from the public Sleeper API.
   for and this season; trophy case + league records; profile; "Season by season" charts (`RayManagers/SeasonCharts`:
   wins as bars from zero, head-to-head only (the weekly median game is left out, Raymond's call: `h2hWins` etc.),
   points for and max PF as zoomed lines, each with league rank and league average, hover tooltip, table view;
-  regular season, finished seasons the manager ran only, from `seasonHistory()` over `leagueRosterRecords`; the current season joins once Sleeper's league status is `complete`); starting lineup with
+  regular season, finished seasons the manager ran only, from `seasonHistory()` over `leagueRosterRecords`; the current season joins once Sleeper's league status is `complete`); "Current lineup" (Sleeper's
+  current lineup, not performance-based; renamed from "Starting lineup" Dec 2, Raymond) with
   offense in the left column and defense in the right (`rosterLineup` returns `offense` / `defense`), then taxi
   always shown and Bench and IR as separate sections collapsed by default; recent moves, expandable to all of them).
   Swapped in for the template's `AllManagers` / `Manager` in `components.js`.
