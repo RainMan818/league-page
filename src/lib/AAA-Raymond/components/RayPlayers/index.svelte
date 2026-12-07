@@ -348,11 +348,11 @@
       {:else if !taxiVisible.length}
         <p class="rr-empty">No taxi-squad players at this position.</p>
       {:else}
-        <div class="rr-table" role="table" aria-label="Taxi squads">
+        <div class="rr-table rr-taxiTable" role="table" aria-label="Taxi squads">
           <div class="rr-row rr-bestRow rr-headRow" role="row">
             <span role="columnheader"></span>
             <span role="columnheader">Player</span>
-            <span role="columnheader" class="rr-statHead" class:rr-four={taxiSort === "week"}>{#if taxiSort === "week"}<span>Wk {through}</span>{/if}<span>Total</span><span>Per game</span><span>Last 3</span></span>
+            <span role="columnheader" class="rr-statHead" class:rr-five={taxiSort === "week"}>{#if taxiSort === "week"}<span>Wk {through}</span>{/if}<span>Total</span><span>Per game</span><span>Last 3 pts</span><span>Last 3 per game</span></span>
             <span role="columnheader">Snaps <small>last 2</small></span>
             <span role="columnheader">Weeks {firstWeek}–{through} <small>points</small></span>
             <span role="columnheader">Team</span>
@@ -365,13 +365,14 @@
                 <span class="rr-name" data-player-id={r.id} role="button" tabindex="0">{name(r.id)}</span>
                 <span class="rr-meta"><span class="rr-pos" style="--pos: {posColor(r.group)}">{r.group}</span>{r.team ?? "No NFL team"}{p?.age ? ` · ${p.age} yrs` : ""}</span>
               </span>
-              <span class="rr-stats" class:rr-four={taxiSort === "week"} role="cell">
+              <span class="rr-stats" class:rr-five={taxiSort === "week"} role="cell">
                 {#if taxiSort === "week"}
                   <span class="rr-stat rr-sorted"><span class="rr-label">Wk {through}</span><b>{r.last == null ? "–" : fmt(r.last)}</b></span>
                 {/if}
                 <span class="rr-stat" class:rr-sorted={taxiSort === "total"}><span class="rr-label">Total</span><b>{fmt(r.points)}</b><small>{r.games} game{r.games === 1 ? "" : "s"}</small></span>
                 <span class="rr-stat" class:rr-sorted={taxiSort === "perGame"}><span class="rr-label">Per game</span><b>{r.games ? fmt(r.perGame) : "–"}</b></span>
-                <span class="rr-stat"><span class="rr-label">Last 3</span><b>{fmt(r.recent)}</b></span>
+                <span class="rr-stat"><span class="rr-label">Last 3 pts</span><b>{fmt(r.recentPoints)}</b><small>{r.recentGames} of 3</small></span>
+                <span class="rr-stat"><span class="rr-label">Last 3 per game</span><b>{r.recentPerGame == null ? "–" : fmt(r.recentPerGame)}</b></span>
               </span>
               <span class="rr-num rr-bestSnaps" role="cell"><span class="rr-label">Snaps</span><b>{r.snaps}%</b></span>
               <span class="rr-chart" role="cell">{@render bars(r)}</span>
@@ -384,7 +385,8 @@
         {/if}
         <p class="rr-foot">
           Every player on a taxi squad in this league ({taxiRows.length}). Points with this league's scoring; per game counts the games he played
-          (players with none go last); week {through}: players who didn't play that week go last. Through week {through}.
+          (players with none go last); week {through}: players who didn't play that week go last. Last 3: his NFL team's last 3 games
+          (byes skipped), points and points per game he played in them. Through week {through}.
         </p>
       {/if}
     </section>
@@ -692,6 +694,22 @@
     justify-content: center;
   }
 
+  /* Taxi squads: two last-3 columns (points, per game), so a wider stats column */
+  .rr-taxiTable .rr-bestRow {
+    grid-template-columns: 26px minmax(170px, 1.3fr) 300px 60px 168px minmax(150px, 1fr);
+  }
+
+  .rr-taxiTable .rr-statHead,
+  .rr-taxiTable .rr-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .rr-taxiTable .rr-statHead.rr-five,
+  .rr-taxiTable .rr-stats.rr-five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
   .rr-why {
     display: flex;
     flex-direction: column;
@@ -915,6 +933,14 @@
 
     .rr-bestRow .rr-why:empty {
       display: none;
+    }
+
+    .rr-taxiTable .rr-bestRow {
+      grid-template-columns: 22px minmax(0, 1fr) auto;
+    }
+
+    .rr-taxiTable .rr-bestRow .rr-stats {
+      max-width: 380px;
     }
   }
 </style>

@@ -252,6 +252,8 @@ function seasonRow(series, id, p, rules = BEST_RULES) {
     const team = p?.t ?? null;
     const lines = team ? teamLines(series, id, team) : [];
     const recentLines = lines.slice(-rules.recentGames);
+    const recentPlayed = recentLines.filter((l) => l.played);
+    const recentPoints = round1(recentPlayed.reduce((s, l) => s + l.pts, 0));
     return {
         id: String(id),
         group: playerGroup(p, TREND_GROUPS),
@@ -261,6 +263,10 @@ function seasonRow(series, id, p, rules = BEST_RULES) {
         perGame: played.length ? round1(points / played.length) : 0,
         last: games[latest] ? round1(games[latest].pts) : null,
         recent: round1(avg(recentLines.map((l) => l.pts))),
+        // his team's last 3 games (Taxi squads, Dec 6): points, games he played in them, points per game played
+        recentPoints,
+        recentGames: recentPlayed.length,
+        recentPerGame: recentPlayed.length ? round1(recentPoints / recentPlayed.length) : null,
         snaps: Math.round(avg(lines.slice(-rules.snapGames).map((l) => l.snap))),
         weeks: shownWeeks(series, id, team, recentLines.map((l) => l.week)),
     };

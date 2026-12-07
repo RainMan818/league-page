@@ -165,6 +165,8 @@ test('taxi squads: every taxi player with his fantasy team, sorted by total, per
     assert.deepEqual(total.map((r) => [r.id, r.rosterID, r.points, r.games]), [['spike', '3', 36, 5], ['cb1', '5', 27, 4], ['rookie', '3', 0, 0]]);
     assert.deepEqual(total.map((r) => r.perGame), [7.2, 6.8, 0]);
     assert.equal(total[2].last, null);
+    // last 3 of his team's games: points, games played, per game played (spike GB weeks 7-9; cb1 NYJ played week 8 only)
+    assert.deepEqual(total.map((r) => [r.recentPoints, r.recentGames, r.recentPerGame]), [[33, 3, 11], [8, 1, 8], [0, 0, null]]);
     // everyone stays listed: no games / didn't play the latest week go last
     assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, sort: 'perGame' }).map((r) => r.id), ['spike', 'cb1', 'rookie']);
     const week = taxiSquads({ weeks: WEEKS, players, taxi, sort: 'week' });

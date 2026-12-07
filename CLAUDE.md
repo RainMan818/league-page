@@ -334,8 +334,10 @@ All data comes live from the public Sleeper API.
   text and the Snaps column; Raymond's call, Nov 16). `bestAvailable` in `utils/trending.js` (tests in `tests/trending.test.js`); same route data, no extra requests.
   **Taxi squads** (third section, Dec 6, hidden: only with `?preview=on`): every taxi-squad player in the league with
   his fantasy team (`TeamChip`), sortable by season points, per game played (players with no games last) or the latest
-  week (players who didn't play it last); same chips, columns and bars as Top free agents, the team in place of the
-  notes. `taxiSquads` in `utils/trending.js` (shares `seasonRow` with `bestAvailable`); taxi lists from the rosters
+  week (players who didn't play it last); same chips and bars as Top free agents, the team in place of the notes.
+  Its stats (Raymond, Dec 6): Total, Per game, "Last 3 pts" (points in his NFL team's last 3 games, byes skipped, with
+  "N of 3" games played) and "Last 3 per game" (per game he played in them; `recentPoints` / `recentGames` /
+  `recentPerGame` in `seasonRow`), instead of Top free agents' single "Last 3" average (missed games as 0). `taxiSquads` in `utils/trending.js` (shares `seasonRow` with `bestAvailable`); taxi lists from the rosters
   `loadLeagueBasics` already loads, so no extra requests.
 - **Player card** (every page, Nov 15) — `PlayerCard/index.svelte` (option A with tabs; canvas boards PlayerCardA4 /
   PlayerCardRB / PlayerCardIDP), mounted once in `src/routes/+layout.svelte`. **Any element with
