@@ -273,25 +273,57 @@ function seasonRow(series, id, p, rules = BEST_RULES) {
 }
 
 /**
- * Taxi squads (Players page, a hidden feature behind ?preview=on, Raymond, Dec 6): every player on a taxi squad in
- * the league, with his fantasy team (rosterID), sorted by season points ('total'), points per game ('perGame') or
- * points in the latest week ('week'). Everyone stays on the list: in the per-game sort players with no games go last,
- * in the week sort those who didn't play that week go last (each group by season points).
- * taxi = { [playerID]: rosterID } (from the league's rosters).
+ * The Taxi squads table's sorts (Raymond, Dec 6: click a column to sort, again to flip): the value each column sorts
+ * by and its first direction (numbers high first, names A-Z, poach cost most expensive first). A missing number (no
+ * games, didn't play that week) sorts as 0 (Raymond, Dec 6), so it flips with the rest.
  */
-export function taxiSquads({ weeks = {}, players = {}, taxi = {}, sort = 'total', rules = BEST_RULES }) {
+export const TAXI_SORTS = {
+    player: { first: 'asc', value: (r) => r.name ?? '' },
+    week: { first: 'desc', value: (r) => r.last },
+    total: { first: 'desc', value: (r) => r.points },
+    perGame: { first: 'desc', value: (r) => (r.games ? r.perGame : null) },
+    recentPoints: { first: 'desc', value: (r) => r.recentPoints },
+    recentPerGame: { first: 'desc', value: (r) => r.recentPerGame },
+    snaps: { first: 'desc', value: (r) => r.snaps },
+    poach: { first: 'asc', value: (r) => r.poach?.rank ?? null }, // rank: 0 = two 1sts ... higher = cheaper
+    team: { first: 'asc', value: (r) => r.teamName ?? '' },
+};
+
+/** Rows in a Taxi squads order: key from TAXI_SORTS, dir 'asc' | 'desc' (default: the column's first direction). */
+export function sortTaxi(rows = [], key = 'total', dir = null) {
+    const col = TAXI_SORTS[key] ?? TAXI_SORTS.total;
+    const sign = (dir ?? col.first) === 'asc' ? 1 : -1;
+    const tie = (a, b) => b.points - a.points || String(a.name ?? '').localeCompare(String(b.name ?? ''));
+    return [...rows].sort((a, b) => {
+        const x = col.value(a) ?? 0;
+        const y = col.value(b) ?? 0;
+        const c = typeof x === 'string' ? String(x).localeCompare(String(y)) : x - y;
+        return sign * c || tie(a, b);
+    });
+}
+
+/**
+ * Taxi squads (Players page, a hidden feature behind ?preview=on, Raymond, Dec 6): every player on a taxi squad in
+ * the league, with his name, fantasy team (rosterID, teamName) and poach cost (utils/taxiPoach.js), in a TAXI_SORTS
+ * order (season points by default). Everyone stays on the list.
+ * taxi = { [playerID]: rosterID } (from the league's rosters); poach = { [playerID]: poachCost } (optional);
+ * teamNames = { [rosterID]: name } (optional).
+ */
+export function taxiSquads({ weeks = {}, players = {}, taxi = {}, poach = {}, teamNames = {}, sort = 'total', dir = null, rules = BEST_RULES }) {
     const series = seasonSeries(weeks);
     const rows = Object.entries(taxi ?? {})
         .filter(([id]) => playerGroup(players?.[id], TREND_GROUPS))
-        .map(([id, rosterID]) => ({ ...seasonRow(series, id, players?.[id], rules), rosterID: String(rosterID) }));
-    const byPoints = (a, b) => b.points - a.points || b.perGame - a.perGame;
-    if (sort === 'week') {
-        return rows.sort((a, b) => (b.last != null) - (a.last != null) || (b.last ?? 0) - (a.last ?? 0) || byPoints(a, b));
-    }
-    if (sort === 'perGame') {
-        return rows.sort((a, b) => (b.games > 0) - (a.games > 0) || b.perGame - a.perGame || byPoints(a, b));
-    }
-    return rows.sort(byPoints);
+        .map(([id, rosterID]) => {
+            const p = players?.[id];
+            return {
+                ...seasonRow(series, id, p, rules),
+                name: `${p?.fn ?? ''} ${p?.ln ?? ''}`.trim(),
+                rosterID: String(rosterID),
+                teamName: teamNames?.[rosterID] ?? null,
+                poach: poach?.[id] ?? null,
+            };
+        });
+    return sortTaxi(rows, sort, dir);
 }
 
 export function bestAvailable({ weeks = {}, players = {}, rostered = [], adds = {}, sort = 'total', rules = BEST_RULES }) {

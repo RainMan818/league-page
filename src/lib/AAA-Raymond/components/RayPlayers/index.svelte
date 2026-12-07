@@ -9,15 +9,18 @@
   in the latest finished week, Nov 30), with the last 3 games, recent snap share, the same weekly bars, injury status
   and Sleeper adds; its own filters. Same data.
   Third section, "Taxi squads" (Dec 6; a hidden feature, shown only with the secret ?preview=on switch,
-  utils/preview.svelte.js): every taxi-squad player in the league with his fantasy team, sorted by season points, per
-  game or the latest week (utils/trending.js taxiSquads). Same table as Top free agents, team in place of the notes.
+  utils/preview.svelte.js): every taxi-squad player in the league with his stats, poach cost (utils/taxiPoach.js, from
+  the league's drafts) and fantasy team; click a column header to sort by it, again to flip (phones: a Sort menu and a
+  flip button). utils/trending.js taxiSquads / TAXI_SORTS.
 -->
 <script>
   import { loadLeagueBasics, buildTeams } from "../../utils/leagueContext.js";
   import { preview } from "../../utils/preview.svelte.js";
   import TeamChip from "../Shared/TeamChip.svelte";
   import { leagueID } from "$lib/utils/leagueInfo";
-  import { trendingPlayers, bestAvailable, taxiSquads, matchesFilter, weeksLabel, TREND_RULES, BEST_RULES } from "../../utils/trending.js";
+  import { trendingPlayers, bestAvailable, taxiSquads, TAXI_SORTS, matchesFilter, weeksLabel, TREND_RULES, BEST_RULES } from "../../utils/trending.js";
+  import { draftHistory, poachCost } from "../../utils/taxiPoach.js";
+  import { getPreviousDrafts } from "$lib/utils/helper";
   import { posColor, hasIdpSlots } from "../../utils/positions.js";
   import Loading from "../Shared/Loading.svelte";
 
@@ -46,8 +49,10 @@
   let taxi = $state.raw({}); // { [playerID]: rosterID }
   let teams = $state.raw({}); // { [rosterID]: { name, avatar } }
   let taxiFilter = $state("All");
-  let taxiSort = $state("total"); // total | perGame | week
+  let taxiSort = $state("total"); // a TAXI_SORTS key
+  let taxiDir = $state("desc"); // asc | desc
   let taxiShown = $state(FIRST);
+  let drafted = $state.raw(null); // { [playerID]: { year, round, startup } } once the drafts load (only with ?preview=on)
 
   $effect(() => {
     let cancelled = false;
@@ -95,14 +100,50 @@
     bestSort = s;
     bestShown = FIRST;
   };
-  const taxiRows = $derived(source && preview.on ? forLeague(taxiSquads({ weeks: source.weeks, players: source.players, taxi, sort: taxiSort })) : []);
+  // the league's drafts (for the poach cost): shared with the Drafts page and player cards; past seasons are saved, so
+  // this is the current season's draft only (about 4 requests), and only when the hidden features are on
+  $effect(() => {
+    if (!preview.on || drafted) return;
+    getPreviousDrafts()
+      .then((d) => (drafted = draftHistory(d)))
+      .catch((e) => console.error(e));
+  });
+  const poach = $derived(drafted ? Object.fromEntries(Object.keys(taxi).map((id) => [id, poachCost(drafted[id])])) : {});
+  const teamNames = $derived(Object.fromEntries(Object.entries(teams).map(([id, t]) => [id, t?.name ?? ""])));
+  const taxiRows = $derived(
+    source && preview.on ? forLeague(taxiSquads({ weeks: source.weeks, players: source.players, taxi, poach, teamNames, sort: taxiSort, dir: taxiDir })) : [],
+  );
+  const TAXI_COLUMNS = $derived([
+    ["player", "Player"],
+    ["week", `Week ${through}`],
+    ["total", "Total points"],
+    ["perGame", "Per game"],
+    ["recentPoints", "Last 3 points"],
+    ["recentPerGame", "Last 3 per game"],
+    ["snaps", "Snaps"],
+    ["poach", "Poach cost"],
+    ["team", "Team"],
+  ]);
+  // click a column: sort by it (its first direction); click it again: flip
+  const sortTaxiBy = (key) => {
+    if (taxiSort === key) taxiDir = taxiDir === "asc" ? "desc" : "asc";
+    else {
+      taxiSort = key;
+      taxiDir = TAXI_SORTS[key].first;
+    }
+    taxiShown = FIRST;
+  };
+  const flipTaxi = () => sortTaxiBy(taxiSort);
+  const taxiDirLabel = $derived(
+    taxiSort === "player" || taxiSort === "team"
+      ? taxiDir === "asc" ? "A–Z" : "Z–A"
+      : taxiSort === "poach"
+        ? taxiDir === "asc" ? "Most expensive first" : "Cheapest first"
+        : taxiDir === "desc" ? "Highest first" : "Lowest first",
+  );
   const taxiVisible = $derived(taxiRows.filter((r) => matchesFilter(r, taxiFilter)));
   const pickTaxi = (f) => {
     taxiFilter = f;
-    taxiShown = FIRST;
-  };
-  const sortTaxi = (s) => {
-    taxiSort = s;
     taxiShown = FIRST;
   };
   const bestNotes = (r) => {
@@ -320,9 +361,7 @@
       <div class="rr-head">
         <div>
           <h2>Taxi squads <span class="rr-previewTag">Preview</span></h2>
-          <p class="rr-sub">
-            {#if taxiSort === "week"}Every player on a taxi squad, by his points in week {through}.{:else if taxiSort === "perGame"}Every player on a taxi squad, by points per game played.{:else}Every player on a taxi squad, by his points this season.{/if}
-          </p>
+          <p class="rr-sub">Every player on a taxi squad, with what it takes to poach him. Click a column to sort by it, again to flip.</p>
         </div>
       </div>
 
@@ -332,12 +371,17 @@
             <button type="button" class="rr-chip" class:rr-on={taxiFilter === f} aria-pressed={taxiFilter === f} onclick={() => pickTaxi(f)}>{f}</button>
           {/each}
         </div>
-        <div class="rr-seg" role="group" aria-label="Sort taxi squads">
-          <button type="button" class:rr-on={taxiSort === "total"} aria-pressed={taxiSort === "total"} onclick={() => sortTaxi("total")}>Total points</button>
-          <button type="button" class:rr-on={taxiSort === "perGame"} aria-pressed={taxiSort === "perGame"} onclick={() => sortTaxi("perGame")}>Per game</button>
-          {#if through}
-            <button type="button" class:rr-on={taxiSort === "week"} aria-pressed={taxiSort === "week"} onclick={() => sortTaxi("week")}>Week {through}</button>
-          {/if}
+        <!-- phones (no header row): the sort as a menu and a flip button -->
+        <div class="rr-phoneSort">
+          <label>
+            <span>Sort</span>
+            <select value={taxiSort} onchange={(e) => sortTaxiBy(e.currentTarget.value)} aria-label="Sort taxi squads by">
+              {#each TAXI_COLUMNS as [key, label] (key)}
+                <option value={key}>{label}</option>
+              {/each}
+            </select>
+          </label>
+          <button type="button" class="rr-flip" onclick={flipTaxi} aria-label="Flip the order">{taxiDir === "asc" ? "▲" : "▼"} {taxiDirLabel}</button>
         </div>
       </div>
 
@@ -349,34 +393,44 @@
         <p class="rr-empty">No taxi-squad players at this position.</p>
       {:else}
         <div class="rr-table rr-taxiTable" role="table" aria-label="Taxi squads">
-          <div class="rr-row rr-bestRow rr-headRow" role="row">
+          <div class="rr-row rr-taxiRow rr-headRow" role="row">
             <span role="columnheader"></span>
-            <span role="columnheader">Player</span>
-            <span role="columnheader" class="rr-statHead" class:rr-five={taxiSort === "week"}>{#if taxiSort === "week"}<span>Wk {through}</span>{/if}<span>Total</span><span>Per game</span><span>Last 3 pts</span><span>Last 3 per game</span></span>
-            <span role="columnheader">Snaps <small>last 2</small></span>
-            <span role="columnheader">Weeks {firstWeek}–{through} <small>points</small></span>
-            <span role="columnheader">Team</span>
+            {#each TAXI_COLUMNS as [key, label] (key)}
+              {#if key === "poach"}
+                <span role="columnheader" class="rr-taxiBars">Weeks {firstWeek}–{through} <small>points</small></span>
+              {/if}
+              <span
+                role="columnheader"
+                class="rr-th rr-th-{key}"
+                aria-sort={taxiSort === key ? (taxiDir === "asc" ? "ascending" : "descending") : "none"}
+              >
+                <button type="button" class:rr-on={taxiSort === key} onclick={() => sortTaxiBy(key)} title="Sort by {label.toLowerCase()}">
+                  {key === "week" ? `Wk ${through}` : key === "total" ? "Total" : key === "recentPoints" ? "Last 3 pts" : label}{#if key === "snaps"}<small> last 2</small>{/if}
+                  <span class="rr-arrow" aria-hidden="true">{taxiSort === key ? (taxiDir === "asc" ? "▲" : "▼") : "↕"}</span>
+                </button>
+              </span>
+            {/each}
           </div>
           {#each taxiVisible.slice(0, taxiShown) as r, i (r.id)}
             {@const p = players[r.id]}
-            <div class="rr-row rr-bestRow" role="row">
+            <div class="rr-row rr-taxiRow" role="row">
               <span class="rr-rank" role="cell">{i + 1}</span>
               <span class="rr-who" role="cell">
                 <span class="rr-name" data-player-id={r.id} role="button" tabindex="0">{name(r.id)}</span>
                 <span class="rr-meta"><span class="rr-pos" style="--pos: {posColor(r.group)}">{r.group}</span>{r.team ?? "No NFL team"}{p?.age ? ` · ${p.age} yrs` : ""}</span>
               </span>
-              <span class="rr-stats" class:rr-five={taxiSort === "week"} role="cell">
-                {#if taxiSort === "week"}
-                  <span class="rr-stat rr-sorted"><span class="rr-label">Wk {through}</span><b>{r.last == null ? "–" : fmt(r.last)}</b></span>
-                {/if}
-                <span class="rr-stat" class:rr-sorted={taxiSort === "total"}><span class="rr-label">Total</span><b>{fmt(r.points)}</b><small>{r.games} game{r.games === 1 ? "" : "s"}</small></span>
-                <span class="rr-stat" class:rr-sorted={taxiSort === "perGame"}><span class="rr-label">Per game</span><b>{r.games ? fmt(r.perGame) : "–"}</b></span>
-                <span class="rr-stat"><span class="rr-label">Last 3 pts</span><b>{fmt(r.recentPoints)}</b><small>{r.recentGames} of 3</small></span>
-                <span class="rr-stat"><span class="rr-label">Last 3 per game</span><b>{r.recentPerGame == null ? "–" : fmt(r.recentPerGame)}</b></span>
+              <span class="rr-stat rr-t-week" class:rr-sorted={taxiSort === "week"} role="cell"><span class="rr-label">Wk {through}</span><b>{r.last == null ? "–" : fmt(r.last)}</b></span>
+              <span class="rr-stat rr-t-total" class:rr-sorted={taxiSort === "total"} role="cell"><span class="rr-label">Total</span><b>{fmt(r.points)}</b><small>{r.games} game{r.games === 1 ? "" : "s"}</small></span>
+              <span class="rr-stat rr-t-pg" class:rr-sorted={taxiSort === "perGame"} role="cell"><span class="rr-label">Per game</span><b>{r.games ? fmt(r.perGame) : "–"}</b></span>
+              <span class="rr-stat rr-t-l3" class:rr-sorted={taxiSort === "recentPoints"} role="cell"><span class="rr-label">Last 3 pts</span><b>{fmt(r.recentPoints)}</b><small>{r.recentGames} of 3</small></span>
+              <span class="rr-stat rr-t-l3g" class:rr-sorted={taxiSort === "recentPerGame"} role="cell"><span class="rr-label">Last 3 per game</span><b>{r.recentPerGame == null ? "–" : fmt(r.recentPerGame)}</b></span>
+              <span class="rr-stat rr-t-snaps" class:rr-sorted={taxiSort === "snaps"} role="cell"><span class="rr-label">Snaps</span><b>{r.snaps}%</b></span>
+              <span class="rr-chart rr-taxiBars" role="cell">{@render bars(r)}</span>
+              <span class="rr-stat rr-t-poach" class:rr-sorted={taxiSort === "poach"} role="cell">
+                <span class="rr-label">Poach cost</span>
+                {#if r.poach}<b>{r.poach.label}</b><small>{r.poach.how}</small>{:else}<b>…</b>{/if}
               </span>
-              <span class="rr-num rr-bestSnaps" role="cell"><span class="rr-label">Snaps</span><b>{r.snaps}%</b></span>
-              <span class="rr-chart" role="cell">{@render bars(r)}</span>
-              <span class="rr-why rr-taxiTeam" role="cell"><TeamChip team={teams[r.rosterID]} size={22} /></span>
+              <span class="rr-t-team" role="cell"><TeamChip team={teams[r.rosterID]} size={22} /></span>
             </div>
           {/each}
         </div>
@@ -384,9 +438,9 @@
           <button type="button" class="rr-more" onclick={() => (taxiShown += FIRST)}>Show {Math.min(FIRST, taxiVisible.length - taxiShown)} more ▾</button>
         {/if}
         <p class="rr-foot">
-          Every player on a taxi squad in this league ({taxiRows.length}). Points with this league's scoring; per game counts the games he played
-          (players with none go last); week {through}: players who didn't play that week go last. Last 3: his NFL team's last 3 games
-          (byes skipped), points and points per game he played in them. Through week {through}.
+          Every player on a taxi squad in this league ({taxiRows.length}). Points with this league's scoring; per game counts the games he played;
+          last 3: his NFL team's last 3 games (byes skipped). A dash (no games, didn't play week {through}) sorts as 0. Poach cost: the pick an offer must include, one round better than his draft round (a 1st-round
+          rookie takes two 1sts, a startup pick a 2nd, a waiver pickup a 4th); a better pick works too (Constitution, Taxi poaching). Through week {through}.
         </p>
       {/if}
     </section>
@@ -690,24 +744,94 @@
     vertical-align: middle;
   }
 
-  .rr-taxiTeam {
-    justify-content: center;
+  /* Taxi squads: one flat grid (Dec 6), every number its own sortable column; the weekly bars only when there's room */
+  .rr-taxiRow {
+    grid-template-columns: 26px minmax(150px, 1.4fr) repeat(5, 52px) 50px 84px minmax(130px, 1fr);
+    column-gap: 10px;
   }
 
-  /* Taxi squads: two last-3 columns (points, per game), so a wider stats column */
-  .rr-taxiTable .rr-bestRow {
-    grid-template-columns: 26px minmax(170px, 1.3fr) 300px 60px 168px minmax(150px, 1fr);
+  .rr-taxiBars {
+    display: none;
   }
 
-  .rr-taxiTable .rr-statHead,
-  .rr-taxiTable .rr-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  @media (min-width: 1200px) {
+    .rr-taxiRow {
+      grid-template-columns: 26px minmax(150px, 1.4fr) repeat(5, 52px) 50px 160px 84px minmax(130px, 1fr);
+    }
+
+    .rr-taxiBars {
+      display: block;
+    }
+  }
+
+  .rr-th button {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .rr-th button:hover,
+  .rr-th button.rr-on {
+    color: var(--or-pink, #c2185b);
+  }
+
+  .rr-arrow {
+    font-size: 0.6rem;
+    opacity: 0.45;
+  }
+
+  .rr-th button.rr-on .rr-arrow {
+    opacity: 1;
+  }
+
+  .rr-t-team {
+    min-width: 0;
+  }
+
+  .rr-t-poach small {
+    white-space: nowrap;
+  }
+
+  .rr-phoneSort {
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .rr-phoneSort label {
+    display: inline-flex;
+    align-items: center;
     gap: 6px;
+    font: 700 0.62rem "Roboto", sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--or-cyan, #0b8a9a);
   }
 
-  .rr-taxiTable .rr-statHead.rr-five,
-  .rr-taxiTable .rr-stats.rr-five {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  .rr-phoneSort select,
+  .rr-flip {
+    padding: 5px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--or-table-border, var(--ccc));
+    background: var(--or-surface, transparent);
+    color: var(--or-text, var(--g111));
+    font: 500 0.78rem "Roboto", sans-serif;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .rr-flip {
+    cursor: pointer;
+    white-space: nowrap;
   }
 
   .rr-why {
@@ -935,12 +1059,29 @@
       display: none;
     }
 
-    .rr-taxiTable .rr-bestRow {
-      grid-template-columns: 22px minmax(0, 1fr) auto;
+    .rr-phoneSort {
+      display: flex;
     }
 
-    .rr-taxiTable .rr-bestRow .rr-stats {
-      max-width: 380px;
+    .rr-taxiRow {
+      grid-template-columns: 22px repeat(5, minmax(0, 1fr));
+      grid-template-areas:
+        "rank who who who who snaps"
+        ". wk tot pg l3 l3g"
+        ". bars bars bars bars bars"
+        ". team team team poach poach";
+      gap: 8px 8px;
     }
+
+    .rr-taxiRow .rr-who { grid-area: who; }
+    .rr-t-week { grid-area: wk; }
+    .rr-t-total { grid-area: tot; }
+    .rr-t-pg { grid-area: pg; }
+    .rr-t-l3 { grid-area: l3; }
+    .rr-t-l3g { grid-area: l3g; }
+    .rr-t-snaps { grid-area: snaps; align-items: flex-end; }
+    .rr-taxiRow .rr-taxiBars { grid-area: bars; display: block; }
+    .rr-t-team { grid-area: team; align-self: center; }
+    .rr-t-poach { grid-area: poach; align-items: flex-end; }
   }
 </style>

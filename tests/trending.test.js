@@ -167,10 +167,21 @@ test('taxi squads: every taxi player with his fantasy team, sorted by total, per
     assert.equal(total[2].last, null);
     // last 3 of his team's games: points, games played, per game played (spike GB weeks 7-9; cb1 NYJ played week 8 only)
     assert.deepEqual(total.map((r) => [r.recentPoints, r.recentGames, r.recentPerGame]), [[33, 3, 11], [8, 1, 8], [0, 0, null]]);
-    // everyone stays listed: no games / didn't play the latest week go last
+    // everyone stays listed; no games / didn't play the latest week sorts as 0, so flipping puts them first
     assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, sort: 'perGame' }).map((r) => r.id), ['spike', 'cb1', 'rookie']);
+    assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, sort: 'perGame', dir: 'asc' }).map((r) => r.id), ['rookie', 'cb1', 'spike']);
     const week = taxiSquads({ weeks: WEEKS, players, taxi, sort: 'week' });
     assert.deepEqual(week.map((r) => [r.id, r.last]), [['spike', 2], ['cb1', null], ['rookie', null]]);
+    assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, sort: 'week', dir: 'asc' }).map((r) => r.id), ['cb1', 'rookie', 'spike']);
+    // flipping total; names A-Z / Z-A; teams by name; poach most expensive first (lower rank), flipped = cheapest first
+    assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, dir: 'asc' }).map((r) => r.id), ['rookie', 'cb1', 'spike']);
+    assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, sort: 'player' }).map((r) => r.name), ['Corner Back', 'No Snaps', 'One Week']);
+    assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, sort: 'player', dir: 'desc' }).map((r) => r.name), ['One Week', 'No Snaps', 'Corner Back']);
+    const teamNames = { 3: 'Zebras', 5: 'Aardvarks' };
+    assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, teamNames, sort: 'team' }).map((r) => [r.id, r.teamName]), [['cb1', 'Aardvarks'], ['spike', 'Zebras'], ['rookie', 'Zebras']]);
+    const poach = { spike: { label: 'Two 1sts', rank: 0 }, cb1: { label: '4th', rank: 4 }, rookie: { label: '2nd', rank: 2 } };
+    assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, poach, sort: 'poach' }).map((r) => r.id), ['spike', 'rookie', 'cb1']);
+    assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, poach, sort: 'poach', dir: 'desc' }).map((r) => r.id), ['cb1', 'rookie', 'spike']);
     // per game ranks by per game even when total disagrees
     const more = { ...WEEKS, 9: [...WEEKS[9], ['cb1', 'NYJ', 100, 30]] };
     assert.deepEqual(taxiSquads({ weeks: more, players, taxi, sort: 'perGame' }).map((r) => r.id), ['cb1', 'spike', 'rookie']);

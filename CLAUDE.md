@@ -332,13 +332,24 @@ All data comes live from the public Sleeper API.
   games as 0), snap share over the last 2, the same weekly bars, his injury status and Sleeper adds; own filter
   chips. **Weekly bars in both sections = points** (height scaled to the player's best week shown; snap % in the hover
   text and the Snaps column; Raymond's call, Nov 16). `bestAvailable` in `utils/trending.js` (tests in `tests/trending.test.js`); same route data, no extra requests.
-  **Taxi squads** (third section, Dec 6, hidden: only with `?preview=on`): every taxi-squad player in the league with
-  his fantasy team (`TeamChip`), sortable by season points, per game played (players with no games last) or the latest
-  week (players who didn't play it last); same chips and bars as Top free agents, the team in place of the notes.
-  Its stats (Raymond, Dec 6): Total, Per game, "Last 3 pts" (points in his NFL team's last 3 games, byes skipped, with
-  "N of 3" games played) and "Last 3 per game" (per game he played in them; `recentPoints` / `recentGames` /
-  `recentPerGame` in `seasonRow`), instead of Top free agents' single "Last 3" average (missed games as 0). `taxiSquads` in `utils/trending.js` (shares `seasonRow` with `bestAvailable`); taxi lists from the rosters
-  `loadLeagueBasics` already loads, so no extra requests.
+  **Taxi squads** (third section, Dec 6, hidden: only with `?preview=on`): every taxi-squad player in the league, one
+  flat grid (`.rr-taxiRow`): Player, Wk N, Total, Per game, "Last 3 pts" (points in his NFL team's last 3 games, byes
+  skipped, "N of 3" played), "Last 3 per game" (per game he played in them; `recentPoints` / `recentGames` /
+  `recentPerGame` in `seasonRow`, unlike Top free agents' single "Last 3" average with missed games as 0), Snaps, the
+  weekly bars (only at 1200px+ windows; the table is ~943px in a 1024 window), Poach cost and Team (`TeamChip`).
+  **Click any column header to sort by it, again to flip** (Raymond, Dec 6; `TAXI_SORTS` / `sortTaxi` in
+  `utils/trending.js`: numbers high first, Player / Team A–Z, Poach cost most expensive first; a missing number (no
+  games, didn't play that week, shown as a dash) sorts as 0, so it flips with the rest (Raymond, Dec 6); ties by
+  season points). Phones have no header row, so a "Sort" menu
+  and a flip button replace it (`.rr-phoneSort`). Same position chips as Top free agents.
+  **Poach cost** (`utils/taxiPoach.js`, `tests/taxiPoach.test.js`), the Constitution's taxi poaching rule: the pick an
+  offer must include, one round better than his draft round (rookie 1st-rounder: "Two 1sts"; startup pick: 2nd;
+  never drafted = waiver pickup: 4th), with where it comes from under it ("'26 rookie rd 3", "Startup rd 12",
+  "Waivers"). `draftHistory(getPreviousDrafts())`: his latest pick in this league's drafts; the startup = the oldest
+  draft when it has more rounds than every later one (2022, 48 rounds). The drafts load only with `?preview=on` (past
+  seasons saved; the current season's draft ~4 requests). Not handled: a drafted player later dropped and re-added
+  off waivers would still show his draft round (checked Dec 6: none of the 57 taxi players; it would need the
+  transactions download). Taxi lists come from the rosters `loadLeagueBasics` already loads.
 - **Player card** (every page, Nov 15) — `PlayerCard/index.svelte` (option A with tabs; canvas boards PlayerCardA4 /
   PlayerCardRB / PlayerCardIDP), mounted once in `src/routes/+layout.svelte`. **Any element with
   `data-player-id="<Sleeper ID>"` opens it** (the card listens for clicks and Enter / Space on the page, capture phase,
