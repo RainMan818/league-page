@@ -9,6 +9,11 @@
 // Plain functions, no site imports (tested in tests/trending.test.js).
 import { groupOf, playerGroup } from './positions.js';
 import { scoreStats, snapShare, isDefender } from './playerCard.js';
+import { sortRows } from './tableSort.js';
+
+const fullName = (p) => `${p?.fn ?? ''} ${p?.ln ?? ''}`.trim();
+/** Ties in every Players table: season points (or the trend score), then the name. */
+const byPointsThenName = (a, b) => (b.points ?? b.score ?? 0) - (a.points ?? a.score ?? 0) || String(a.name ?? '').localeCompare(String(b.name ?? ''));
 
 export const TREND_RULES = {
     snapGames: 2,
@@ -189,7 +194,18 @@ export function shownWeeks(series, id, team, recentWeeks = [], n = TREND_RULES.s
  * [{ id, group, team, trend, score, weeks, fillIns, adds }]. players = the site's players map; adds = Sleeper's
  * trending adds ({ [id]: count }).
  */
-export function trendingPlayers({ weeks = {}, players = {}, rostered = [], adds = {}, rules = TREND_RULES }) {
+/**
+ * The Trending free agents table's sorts (Raymond, Dec 6: click a column, again to flip; utils/tableSort.js): the
+ * trend (the default order, the rank column), the name, and the jump in snaps or points per game.
+ */
+export const TREND_SORTS = {
+    trend: { first: 'desc', value: (r) => r.score },
+    player: { first: 'asc', text: true, value: (r) => r.name },
+    snaps: { first: 'desc', value: (r) => r.trend?.snap?.jump },
+    points: { first: 'desc', value: (r) => r.trend?.points?.jump },
+};
+
+export function trendingPlayers({ weeks = {}, players = {}, rostered = [], adds = {}, rules = TREND_RULES, sort = 'trend', dir = null }) {
     const series = seasonSeries(weeks);
     const onRoster = new Set((rostered ?? []).map(String));
     const rows = [];
@@ -204,6 +220,7 @@ export function trendingPlayers({ weeks = {}, players = {}, rostered = [], adds 
         if (!isTrendingUp(t, rules)) continue;
         rows.push({
             id,
+            name: fullName(p),
             group,
             team,
             trend: t,
@@ -213,7 +230,14 @@ export function trendingPlayers({ weeks = {}, players = {}, rostered = [], adds 
             adds: adds?.[id] ?? null,
         });
     }
-    return rows.sort((a, b) => b.score - a.score || b.trend.points.typical - a.trend.points.typical);
+    rows.sort((a, b) => b.score - a.score || b.trend.points.typical - a.trend.points.typical);
+    return sortTrending(rows, sort, dir);
+}
+
+/** Trending rows (already in trend order) in a TREND_SORTS order; the trend high-first keeps them as they are. */
+export function sortTrending(rows = [], key = 'trend', dir = null) {
+    if (!TREND_SORTS[key] || (key === 'trend' && (dir ?? 'desc') === 'desc')) return [...rows];
+    return sortRows(rows, TREND_SORTS, key, dir, byPointsThenName);
 }
 
 /** "week 9", "weeks 7–9", "weeks 7, 9". */
@@ -233,12 +257,6 @@ export const matchesFilter = (row, filter) =>
 /** Top free agents: per game needs at least this many games played (so one big game doesn't top the list). */
 export const BEST_RULES = { minGamesPerGame: 3, recentGames: 3, snapGames: 2 };
 
-/**
- * Top free agents (Players page, second section): free agents on an NFL team, by season points so far ('total'),
- * points per game played ('perGame', 3+ games) or points in the latest finished week ('week', only those who played
- * it; Raymond, Nov 30): [{ id, group, team, points, games, perGame, last (points in the latest week, null when he
- * didn't play), recent (his team's last 3 games, missed games as 0), snaps (last 2 team games), weeks (bars), adds }].
- */
 /**
  * One player's season line for the Top free agents / Taxi squads tables: { id, group, team, points, games, perGame,
  * last (points in the latest week, null when he didn't play), recent (his team's last 3 games, missed as 0), snaps
@@ -278,29 +296,20 @@ function seasonRow(series, id, p, rules = BEST_RULES) {
  * games, didn't play that week) sorts as 0 (Raymond, Dec 6), so it flips with the rest.
  */
 export const TAXI_SORTS = {
-    player: { first: 'asc', value: (r) => r.name ?? '' },
+    player: { first: 'asc', text: true, value: (r) => r.name },
     week: { first: 'desc', value: (r) => r.last },
     total: { first: 'desc', value: (r) => r.points },
     perGame: { first: 'desc', value: (r) => (r.games ? r.perGame : null) },
     recentPoints: { first: 'desc', value: (r) => r.recentPoints },
     recentPerGame: { first: 'desc', value: (r) => r.recentPerGame },
     snaps: { first: 'desc', value: (r) => r.snaps },
-    poach: { first: 'asc', value: (r) => r.poach?.rank ?? null }, // rank: 0 = two 1sts ... higher = cheaper
-    team: { first: 'asc', value: (r) => r.teamName ?? '' },
+    // rank: 0 = two 1sts ... higher = cheaper
+    poach: { first: 'asc', value: (r) => r.poach?.rank ?? null, dirLabels: { asc: 'Most expensive first', desc: 'Cheapest first' } },
+    team: { first: 'asc', text: true, value: (r) => r.teamName },
 };
 
 /** Rows in a Taxi squads order: key from TAXI_SORTS, dir 'asc' | 'desc' (default: the column's first direction). */
-export function sortTaxi(rows = [], key = 'total', dir = null) {
-    const col = TAXI_SORTS[key] ?? TAXI_SORTS.total;
-    const sign = (dir ?? col.first) === 'asc' ? 1 : -1;
-    const tie = (a, b) => b.points - a.points || String(a.name ?? '').localeCompare(String(b.name ?? ''));
-    return [...rows].sort((a, b) => {
-        const x = col.value(a) ?? 0;
-        const y = col.value(b) ?? 0;
-        const c = typeof x === 'string' ? String(x).localeCompare(String(y)) : x - y;
-        return sign * c || tie(a, b);
-    });
-}
+export const sortTaxi = (rows = [], key = 'total', dir = null) => sortRows(rows, TAXI_SORTS, TAXI_SORTS[key] ? key : 'total', dir, byPointsThenName);
 
 /**
  * Taxi squads (Players page, a hidden feature behind ?preview=on, Raymond, Dec 6): every player on a taxi squad in
@@ -317,7 +326,7 @@ export function taxiSquads({ weeks = {}, players = {}, taxi = {}, poach = {}, te
             const p = players?.[id];
             return {
                 ...seasonRow(series, id, p, rules),
-                name: `${p?.fn ?? ''} ${p?.ln ?? ''}`.trim(),
+                name: fullName(p),
                 rosterID: String(rosterID),
                 teamName: teamNames?.[rosterID] ?? null,
                 poach: poach?.[id] ?? null,
@@ -326,7 +335,20 @@ export function taxiSquads({ weeks = {}, players = {}, taxi = {}, poach = {}, te
     return sortTaxi(rows, sort, dir);
 }
 
-export function bestAvailable({ weeks = {}, players = {}, rostered = [], adds = {}, sort = 'total', rules = BEST_RULES }) {
+/**
+ * The Top free agents table's sorts (Raymond, Dec 6: click a column, again to flip; utils/tableSort.js). Per game only
+ * ranks players with 3+ games (BEST_RULES.minGamesPerGame); fewer sorts as 0 (shown as a dash), like a missed week.
+ */
+export const BEST_SORTS = {
+    player: { first: 'asc', text: true, value: (r) => r.name },
+    week: { first: 'desc', value: (r) => r.last },
+    total: { first: 'desc', value: (r) => r.points },
+    perGame: { first: 'desc', value: (r) => (r.games >= BEST_RULES.minGamesPerGame ? r.perGame : null) },
+    recent: { first: 'desc', value: (r) => r.recent },
+    snaps: { first: 'desc', value: (r) => r.snaps },
+};
+
+export function bestAvailable({ weeks = {}, players = {}, rostered = [], adds = {}, sort = 'total', dir = null, rules = BEST_RULES }) {
     const series = seasonSeries(weeks);
     const onRoster = new Set((rostered ?? []).map(String));
     const rows = [];
@@ -334,13 +356,10 @@ export function bestAvailable({ weeks = {}, players = {}, rostered = [], adds = 
         if (onRoster.has(id)) continue;
         const p = players?.[id];
         if (!playerGroup(p, TREND_GROUPS) || !p?.t) continue; // not on an NFL team now
-        rows.push({ ...seasonRow(series, id, p, rules), adds: adds?.[id] ?? null });
+        rows.push({ ...seasonRow(series, id, p, rules), name: fullName(p), adds: adds?.[id] ?? null });
     }
-    if (sort === 'week') {
-        return rows.filter((r) => r.last != null).sort((a, b) => b.last - a.last || b.points - a.points);
-    }
-    if (sort === 'perGame') {
-        return rows.filter((r) => r.games >= rules.minGamesPerGame).sort((a, b) => b.perGame - a.perGame || b.points - a.points);
-    }
-    return rows.sort((a, b) => b.points - a.points || b.perGame - a.perGame);
+    return sortBest(rows, sort, dir);
 }
+
+/** Top free agents rows in a BEST_SORTS order. */
+export const sortBest = (rows = [], key = 'total', dir = null) => sortRows(rows, BEST_SORTS, BEST_SORTS[key] ? key : 'total', dir, byPointsThenName);

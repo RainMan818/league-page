@@ -109,6 +109,11 @@ test('the list: free agents only, trending up, best first, with fill-ins and Sle
     assert.ok(rows[0].score > rows[1].score);
     assert.equal(rows[0].score, 13.5); // 32.5 snap jump / 10 + (14 typical - 3.8 earlier) = 13.45
     assert.deepEqual(trendingPlayers({ weeks: WEEKS, players: PLAYERS, rostered: ['mcduffie', 's1'] }).map((r) => r.id), []);
+    // column sorts: name A-Z, the snap jump, flipping the trend
+    const T = { weeks: WEEKS, players: PLAYERS, rostered: ['franklin', 'nyj'] };
+    assert.deepEqual(trendingPlayers({ ...T, sort: 'player' }).map((r) => r.name), ['Isaiah McDuffie', 'Safety Valve']);
+    assert.deepEqual(trendingPlayers({ ...T, sort: 'snaps' }).map((r) => [r.id, r.trend.snap.jump]), [['s1', 41.2], ['mcduffie', 32.5]]);
+    assert.deepEqual(trendingPlayers({ ...T, sort: 'trend', dir: 'asc' }).map((r) => r.id), ['s1', 'mcduffie']);
     assert.equal(TREND_RULES.snapGames, 2);
     assert.equal(TREND_RULES.pointGames, 3);
 });
@@ -127,7 +132,7 @@ test('labels and filters', () => {
     assert.equal(matchesFilter(wr, 'TE'), false);
 });
 
-test('best available: free agents on an NFL team, by total or per game (3+ games)', () => {
+test('best available: free agents on an NFL team, by total or per game (3+ games, fewer sorts as 0)', () => {
     const players = { ...PLAYERS, gone: { fn: 'No', ln: 'Team', pos: 'WR', t: null }, two: { fn: 'Two', ln: 'Games', pos: 'WR', t: 'NYJ' } };
     const weeks = { ...WEEKS, 8: [...WEEKS[8], ['gone', 'NYJ', 90, 40], ['two', 'NYJ', 80, 20]], 9: [...WEEKS[9], ['two', 'NYJ', 85, 22]] };
     const total = bestAvailable({ weeks, players, rostered: ['franklin'], adds: { nyj: 50 } });
@@ -138,20 +143,23 @@ test('best available: free agents on an NFL team, by total or per game (3+ games
     assert.deepEqual(m.weeks.filter((w) => w.recent).map((w) => w.week), [7, 8, 9]);
     assert.equal(total.find((r) => r.id === 'nyj').adds, 50);
     const perGame = bestAvailable({ weeks, players, rostered: ['franklin'], sort: 'perGame' });
-    assert.deepEqual(perGame.map((r) => `${r.id}:${r.perGame}`), ['mcduffie:10.5', 'spike:7.2', 'cb1:6.8', 'nyj:5.3', 's1:5']); // 'two' has 2 games
+    // 'two' has 2 games: listed, but his per game sorts as 0 (last, or first when flipped)
+    assert.deepEqual(perGame.map((r) => `${r.id}:${r.perGame}`), ['mcduffie:10.5', 'spike:7.2', 'cb1:6.8', 'nyj:5.3', 's1:5', 'two:21']);
+    assert.deepEqual(bestAvailable({ weeks, players, rostered: ['franklin'], sort: 'perGame', dir: 'asc' }).map((r) => r.id), ['two', 's1', 'nyj', 'cb1', 'spike', 'mcduffie']);
+    assert.deepEqual(bestAvailable({ weeks, players, rostered: ['franklin'], sort: 'total', dir: 'asc' }).map((r) => r.id), ['s1', 'cb1', 'nyj', 'spike', 'two', 'mcduffie']);
+    assert.deepEqual(bestAvailable({ weeks, players, rostered: ['franklin'], sort: 'player' }).map((r) => r.name).slice(0, 2), ['Corner Back', 'Isaiah McDuffie']);
     assert.equal(BEST_RULES.minGamesPerGame, 3);
 });
 
-test('best available by the latest week: only free agents who played it, by that week\'s points', () => {
+test('best available by the latest week: everyone listed, those who sat it out sort as 0', () => {
     const players = { ...PLAYERS, two: { fn: 'Two', ln: 'Games', pos: 'WR', t: 'NYJ' } };
     const weeks = { ...WEEKS, 9: [...WEEKS[9], ['two', 'NYJ', 85, 99]] };
     const week = bestAvailable({ weeks, players, rostered: ['franklin'], sort: 'week' });
     assert.equal(week[0].id, 'two');
     assert.equal(week[0].last, 99);
-    const lasts = week.map((r) => r.last);
-    assert.deepEqual(lasts, [...lasts].sort((a, b) => b - a));
+    assert.deepEqual(week.map((r) => [r.id, r.last]), [['two', 99], ['mcduffie', 24.5], ['s1', 9], ['nyj', 5], ['spike', 2], ['cb1', null]]);
+    assert.deepEqual(bestAvailable({ weeks, players, rostered: ['franklin'], sort: 'week', dir: 'asc' }).map((r) => r.id)[0], 'cb1');
     const playedLatest = new Set(weeks[9].map((row) => row[0]));
-    assert.ok(week.every((r) => playedLatest.has(r.id) && r.id !== 'franklin'));
     // in the other views, a free agent who sat out the latest week has last = null
     const total = bestAvailable({ weeks, players, rostered: ['franklin'] });
     assert.ok(total.filter((r) => !playedLatest.has(r.id)).every((r) => r.last === null));

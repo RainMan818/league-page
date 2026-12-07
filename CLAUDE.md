@@ -316,6 +316,9 @@ All data comes live from the public Sleeper API.
   player's status: "now Out / on IR" (players map `is`), "back for the latest game: his snaps may drop", or "not
   listed injured". Also his own injury status and Sleeper's most-added count (24 h). Filter chips (All / Offense /
   IDP / position), "Include injury fill-ins" switch, 15 rows then "Show 15 more"; names open the player card.
+  **All three Players tables sort by clicking a column header, again to flip** (Raymond, Dec 6; see `tableSort.js`
+  under Shared building blocks). Trending: "#" (the trend, the default order), Player, Snaps and Pts / game (both by
+  the jump against earlier); `TREND_SORTS` / `sortTrending`.
   Phone: name, then snaps and points side by side, bars, reasons. **Data: `src/routes/api/fetch_trending/+server.js`**
   downloads Sleeper's weekly stats files (`api.sleeper.com/stats/nfl/<season>/<week>`, every player, ~1.6 MB each) for
   the finished weeks (`completedWeeks`), trims each to `[playerID, team, snap %, league points]` (`trimWeek`, ~25 KB a
@@ -325,12 +328,13 @@ All data comes live from the public Sleeper API.
   A cold start fetches nflState + league + every finished week (12 requests at week 10; 1.3 s locally).
   The latest week counts once Sleeper moves its current week on (Raymond, Nov 30: a Sunday 8:30 PM Pacific cutoff
   was built and dropped).
-  **Top free agents** (first section since Raymond reordered it, Nov 16; was "Best available"): free agents on an NFL team ranked by season points ("Total points")
-  or points per game played ("Per game", 3+ games, `BEST_RULES`), or points in the latest finished week ("Week N",
-  Raymond, Nov 30: only free agents who played it; a "Wk N" column joins the stats; `last` in each row; live scores
-  during games were discussed but not built: the stats file may update live, unverified), with games, last 3 (his team's last 3 games, missed
-  games as 0), snap share over the last 2, the same weekly bars, his injury status and Sleeper adds; own filter
-  chips. **Weekly bars in both sections = points** (height scaled to the player's best week shown; snap % in the hover
+  **Top free agents** (first section since Raymond reordered it, Nov 16; was "Best available"): free agents on an NFL
+  team with Wk N (the latest finished week, Nov 30; `last` in each row; live scores during games were discussed but
+  not built: the stats file may update live, unverified), season points with games, points per game played (3+
+  games, `BEST_RULES`; fewer shows a dash), last 3 (his team's last 3 games, missed games as 0), snap share over the
+  last 2, the same weekly bars, his injury status and Sleeper adds; own filter chips. Sorted by season points; every
+  column header sorts (`BEST_SORTS` / `sortBest`; the Total / Per game / Week buttons were replaced Dec 6, and
+  everyone is listed in every sort: a dash sorts as 0, where the Week sort used to hide players who didn't play). **Weekly bars in both sections = points** (height scaled to the player's best week shown; snap % in the hover
   text and the Snaps column; Raymond's call, Nov 16). `bestAvailable` in `utils/trending.js` (tests in `tests/trending.test.js`); same route data, no extra requests.
   **Taxi squads** (third section, Dec 6, hidden: only with `?preview=on`): every taxi-squad player in the league, one
   flat grid (`.rr-taxiRow`): Player, Wk N, Total, Per game, "Last 3 pts" (points in his NFL team's last 3 games, byes
@@ -341,7 +345,7 @@ All data comes live from the public Sleeper API.
   `utils/trending.js`: numbers high first, Player / Team A–Z, Poach cost most expensive first; a missing number (no
   games, didn't play that week, shown as a dash) sorts as 0, so it flips with the rest (Raymond, Dec 6); ties by
   season points). Phones have no header row, so a "Sort" menu
-  and a flip button replace it (`.rr-phoneSort`). Same position chips as Top free agents.
+  and a flip button replace it (`Shared/SortMenu`). Same position chips as Top free agents.
   **Poach cost** (`utils/taxiPoach.js`, `tests/taxiPoach.test.js`), the Constitution's taxi poaching rule: the pick an
   offer must include, one round better than his draft round (rookie 1st-rounder: "Two 1sts"; startup pick: 2nd;
   never drafted = waiver pickup: 4th), with where it comes from under it ("'26 rookie rd 3", "Startup rd 12",
@@ -448,6 +452,11 @@ All data comes live from the public Sleeper API.
 - `utils/colorScale.js` — the green/yellow/red palette for heat-scaled numbers.
 - `components/Shared/` — `Loading` (loading/error message), `Toggle` (segmented control; SMUI button groups are
   restyled to match in `outrun.css`), `TeamChip` (avatar + team name, clickable),
+  `utils/tableSort.js` (`sortRows` / `nextSort` / `dirLabel`, `tests/tableSort.test.js`) + `SortHeader` (a clickable
+  column header with ▼ / ▲ / ↕ and aria-sort) + `SortMenu` (phones: a Sort menu and a flip button, hidden from 900px)
+  — click-a-column sorting for the CSS-grid tables on Players (Dec 6). Columns are `{ [key]: { first, value, text?,
+  dirLabels? } }`; a missing number sorts as 0 (Raymond's rule), text sorts A–Z. Those tables turn each row into a
+  card on phones, which is why they don't use `SortableTable` (an HTML table that scrolls sideways).
   `PosChip` (solid position tag in its position color), `SortableTable` (click-to-sort table shell with an optional
   group header row and a sticky team column; Team Breakdown and the Standings table render their own cells into it), `format.js` (pct, pts, record, `ordinal` "3rd"…),
   `common.css` (`rr-tableWrap` / `rr-table` tables and `rr-pageSub` subtitles). The table selectors are two classes
