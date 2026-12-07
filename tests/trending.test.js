@@ -5,8 +5,7 @@ import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
     completedWeeks, trimWeek, seasonSeries, teamLines, trend, isTrendingUp, samePosition, fillIns, shownWeeks,
-    trendingPlayers, weeksLabel, matchesFilter, TREND_RULES, bestAvailable, BEST_RULES,
-} from '../src/lib/AAA-Raymond/utils/trending.js';
+    trendingPlayers, weeksLabel, matchesFilter, TREND_RULES, bestAvailable, BEST_RULES, taxiSquads } from '../src/lib/AAA-Raymond/utils/trending.js';
 
 // [id, team, snap %, points] per week; GB has a bye in week 5 here
 const WEEKS = {
@@ -156,4 +155,21 @@ test('best available by the latest week: only free agents who played it, by that
     // in the other views, a free agent who sat out the latest week has last = null
     const total = bestAvailable({ weeks, players, rostered: ['franklin'] });
     assert.ok(total.filter((r) => !playedLatest.has(r.id)).every((r) => r.last === null));
+});
+
+test('taxi squads: every taxi player with his fantasy team, sorted by total, per game or the latest week', () => {
+    const players = { ...PLAYERS, rookie: { fn: 'No', ln: 'Snaps', pos: 'RB', t: null } };
+    const taxi = { spike: 3, cb1: 5, rookie: 3 };
+    // spike 36 points in 5 games (2 in week 9), cb1 27 in 4 (no week 9 game), rookie no games
+    const total = taxiSquads({ weeks: WEEKS, players, taxi });
+    assert.deepEqual(total.map((r) => [r.id, r.rosterID, r.points, r.games]), [['spike', '3', 36, 5], ['cb1', '5', 27, 4], ['rookie', '3', 0, 0]]);
+    assert.deepEqual(total.map((r) => r.perGame), [7.2, 6.8, 0]);
+    assert.equal(total[2].last, null);
+    // everyone stays listed: no games / didn't play the latest week go last
+    assert.deepEqual(taxiSquads({ weeks: WEEKS, players, taxi, sort: 'perGame' }).map((r) => r.id), ['spike', 'cb1', 'rookie']);
+    const week = taxiSquads({ weeks: WEEKS, players, taxi, sort: 'week' });
+    assert.deepEqual(week.map((r) => [r.id, r.last]), [['spike', 2], ['cb1', null], ['rookie', null]]);
+    // per game ranks by per game even when total disagrees
+    const more = { ...WEEKS, 9: [...WEEKS[9], ['cb1', 'NYJ', 100, 30]] };
+    assert.deepEqual(taxiSquads({ weeks: more, players, taxi, sort: 'perGame' }).map((r) => r.id), ['cb1', 'spike', 'rookie']);
 });

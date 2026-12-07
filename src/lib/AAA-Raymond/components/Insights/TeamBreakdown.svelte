@@ -1,6 +1,6 @@
 <!--
   One sortable table: playoff seed, season record, Tankathon draft order, all-play & luck, lineup efficiency,
-  and (when the playoff odds are on: config.js / ?odds=on) projected record and playoff odds.
+  and (when the playoff odds are on: config.js / ?preview=on) projected record and playoff odds.
   Replaces the old Tankathon table. Inputs are built in index.svelte from the standings and utils/teamStats.js.
 -->
 <script>

@@ -6,8 +6,8 @@
     import { injectAnalytics } from '@vercel/analytics/sveltekit';
     // AAA-Raymond: the player card (opens from any element with data-player-id)
     import PlayerCard from "$lib/AAA-Raymond/components/PlayerCard/index.svelte";
-    // AAA-Raymond: the secret playoff-odds switch (?odds=on / ?odds=off)
-    import OddsSwitch from "$lib/AAA-Raymond/components/Insights/OddsSwitch.svelte";
+    // AAA-Raymond: the secret switch for hidden features (?preview=on / ?preview=off)
+    import PreviewSwitch from "$lib/AAA-Raymond/components/Shared/PreviewSwitch.svelte";
     // AAA-Raymond: the "you're viewing another league" line (Settings page switch). For a visitor on their own league
     // the server's page is the deployed league's, so the browser builds the whole page itself instead of reusing it
     // (reused raw HTML like the header logo would keep the deployed league), then shows it (app.html hid it)
@@ -33,6 +33,6 @@
     <Footer /> <!-- adds the footer -->
 
     <PlayerCard /> <!-- AAA-Raymond -->
-    <OddsSwitch /> <!-- AAA-Raymond -->
+    <PreviewSwitch /> <!-- AAA-Raymond: ?preview=on shows the hidden features -->
 </main>
 {/if}

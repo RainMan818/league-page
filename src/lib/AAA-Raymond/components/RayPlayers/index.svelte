@@ -8,11 +8,16 @@
   Second section, "Top free agents" (Nov 16): free agents by season points (or points per game, 3+ games, or points
   in the latest finished week, Nov 30), with the last 3 games, recent snap share, the same weekly bars, injury status
   and Sleeper adds; its own filters. Same data.
+  Third section, "Taxi squads" (Dec 6; a hidden feature, shown only with the secret ?preview=on switch,
+  utils/preview.svelte.js): every taxi-squad player in the league with his fantasy team, sorted by season points, per
+  game or the latest week (utils/trending.js taxiSquads). Same table as Top free agents, team in place of the notes.
 -->
 <script>
-  import { loadLeagueBasics } from "../../utils/leagueContext.js";
+  import { loadLeagueBasics, buildTeams } from "../../utils/leagueContext.js";
+  import { preview } from "../../utils/preview.svelte.js";
+  import TeamChip from "../Shared/TeamChip.svelte";
   import { leagueID } from "$lib/utils/leagueInfo";
-  import { trendingPlayers, bestAvailable, matchesFilter, weeksLabel, TREND_RULES, BEST_RULES } from "../../utils/trending.js";
+  import { trendingPlayers, bestAvailable, taxiSquads, matchesFilter, weeksLabel, TREND_RULES, BEST_RULES } from "../../utils/trending.js";
   import { posColor, hasIdpSlots } from "../../utils/positions.js";
   import Loading from "../Shared/Loading.svelte";
 
@@ -37,6 +42,12 @@
   let bestFilter = $state("All");
   let bestSort = $state("total"); // total | perGame | week (the latest finished week, Raymond, Nov 30)
   let bestShown = $state(FIRST);
+  // Taxi squads (hidden: ?preview=on)
+  let taxi = $state.raw({}); // { [playerID]: rosterID }
+  let teams = $state.raw({}); // { [rosterID]: { name, avatar } }
+  let taxiFilter = $state("All");
+  let taxiSort = $state("total"); // total | perGame | week
+  let taxiShown = $state(FIRST);
 
   $effect(() => {
     let cancelled = false;
@@ -56,6 +67,8 @@
         idp = hasIdpSlots(basics.leagueData?.roster_positions);
         rows = forLeague(trendingPlayers({ weeks: data.weeks, players: basics.players, rostered, adds: data.adds }));
         source = { weeks: data.weeks, players: basics.players, rostered, adds: data.adds };
+        taxi = Object.fromEntries(Object.values(basics.rosters ?? {}).flatMap((r) => (r?.taxi ?? []).map((id) => [id, r.roster_id])));
+        teams = buildTeams(basics.managers, Object.keys(basics.rosters ?? {}));
         status = "ready";
       })
       .catch((e) => {
@@ -81,6 +94,16 @@
   const sortBest = (s) => {
     bestSort = s;
     bestShown = FIRST;
+  };
+  const taxiRows = $derived(source && preview.on ? forLeague(taxiSquads({ weeks: source.weeks, players: source.players, taxi, sort: taxiSort })) : []);
+  const taxiVisible = $derived(taxiRows.filter((r) => matchesFilter(r, taxiFilter)));
+  const pickTaxi = (f) => {
+    taxiFilter = f;
+    taxiShown = FIRST;
+  };
+  const sortTaxi = (s) => {
+    taxiSort = s;
+    taxiShown = FIRST;
   };
   const bestNotes = (r) => {
     const out = [];
@@ -290,6 +313,82 @@
       </p>
     {/if}
   </section>
+
+  {#if preview.on}
+    <!-- hidden feature: only with the secret ?preview=on switch (utils/previewSwitch.js) -->
+    <section class="rr-card rr-preview" id="taxi">
+      <div class="rr-head">
+        <div>
+          <h2>Taxi squads <span class="rr-previewTag">Preview</span></h2>
+          <p class="rr-sub">
+            {#if taxiSort === "week"}Every player on a taxi squad, by his points in week {through}.{:else if taxiSort === "perGame"}Every player on a taxi squad, by points per game played.{:else}Every player on a taxi squad, by his points this season.{/if}
+          </p>
+        </div>
+      </div>
+
+      <div class="rr-controls">
+        <div class="rr-chips" role="group" aria-label="Filter taxi squads by position">
+          {#each FILTERS as f (f)}
+            <button type="button" class="rr-chip" class:rr-on={taxiFilter === f} aria-pressed={taxiFilter === f} onclick={() => pickTaxi(f)}>{f}</button>
+          {/each}
+        </div>
+        <div class="rr-seg" role="group" aria-label="Sort taxi squads">
+          <button type="button" class:rr-on={taxiSort === "total"} aria-pressed={taxiSort === "total"} onclick={() => sortTaxi("total")}>Total points</button>
+          <button type="button" class:rr-on={taxiSort === "perGame"} aria-pressed={taxiSort === "perGame"} onclick={() => sortTaxi("perGame")}>Per game</button>
+          {#if through}
+            <button type="button" class:rr-on={taxiSort === "week"} aria-pressed={taxiSort === "week"} onclick={() => sortTaxi("week")}>Week {through}</button>
+          {/if}
+        </div>
+      </div>
+
+      {#if status === "loading"}
+        <Loading message="Loading the taxi squads..." />
+      {:else if status === "error"}
+        <Loading message="Sleeper's stats couldn't be loaded right now. Try again later." progress={false} />
+      {:else if !taxiVisible.length}
+        <p class="rr-empty">No taxi-squad players at this position.</p>
+      {:else}
+        <div class="rr-table" role="table" aria-label="Taxi squads">
+          <div class="rr-row rr-bestRow rr-headRow" role="row">
+            <span role="columnheader"></span>
+            <span role="columnheader">Player</span>
+            <span role="columnheader" class="rr-statHead" class:rr-four={taxiSort === "week"}>{#if taxiSort === "week"}<span>Wk {through}</span>{/if}<span>Total</span><span>Per game</span><span>Last 3</span></span>
+            <span role="columnheader">Snaps <small>last 2</small></span>
+            <span role="columnheader">Weeks {firstWeek}–{through} <small>points</small></span>
+            <span role="columnheader">Team</span>
+          </div>
+          {#each taxiVisible.slice(0, taxiShown) as r, i (r.id)}
+            {@const p = players[r.id]}
+            <div class="rr-row rr-bestRow" role="row">
+              <span class="rr-rank" role="cell">{i + 1}</span>
+              <span class="rr-who" role="cell">
+                <span class="rr-name" data-player-id={r.id} role="button" tabindex="0">{name(r.id)}</span>
+                <span class="rr-meta"><span class="rr-pos" style="--pos: {posColor(r.group)}">{r.group}</span>{r.team ?? "No NFL team"}{p?.age ? ` · ${p.age} yrs` : ""}</span>
+              </span>
+              <span class="rr-stats" class:rr-four={taxiSort === "week"} role="cell">
+                {#if taxiSort === "week"}
+                  <span class="rr-stat rr-sorted"><span class="rr-label">Wk {through}</span><b>{r.last == null ? "–" : fmt(r.last)}</b></span>
+                {/if}
+                <span class="rr-stat" class:rr-sorted={taxiSort === "total"}><span class="rr-label">Total</span><b>{fmt(r.points)}</b><small>{r.games} game{r.games === 1 ? "" : "s"}</small></span>
+                <span class="rr-stat" class:rr-sorted={taxiSort === "perGame"}><span class="rr-label">Per game</span><b>{r.games ? fmt(r.perGame) : "–"}</b></span>
+                <span class="rr-stat"><span class="rr-label">Last 3</span><b>{fmt(r.recent)}</b></span>
+              </span>
+              <span class="rr-num rr-bestSnaps" role="cell"><span class="rr-label">Snaps</span><b>{r.snaps}%</b></span>
+              <span class="rr-chart" role="cell">{@render bars(r)}</span>
+              <span class="rr-why rr-taxiTeam" role="cell"><TeamChip team={teams[r.rosterID]} size={22} /></span>
+            </div>
+          {/each}
+        </div>
+        {#if taxiVisible.length > taxiShown}
+          <button type="button" class="rr-more" onclick={() => (taxiShown += FIRST)}>Show {Math.min(FIRST, taxiVisible.length - taxiShown)} more ▾</button>
+        {/if}
+        <p class="rr-foot">
+          Every player on a taxi squad in this league ({taxiRows.length}). Points with this league's scoring; per game counts the games he played
+          (players with none go last); week {through}: players who didn't play that week go last. Through week {through}.
+        </p>
+      {/if}
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -573,6 +672,24 @@
 
   .rr-barPts.rr-recentPts {
     color: var(--or-text, var(--g111));
+  }
+
+  /* hidden-feature sections (?preview=on) */
+  .rr-previewTag {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--or-orange, #e65100);
+    color: var(--or-orange, #e65100);
+    font: 700 0.62rem "Roboto", sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+
+  .rr-taxiTeam {
+    justify-content: center;
   }
 
   .rr-why {

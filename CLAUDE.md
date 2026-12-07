@@ -329,6 +329,11 @@ All data comes live from the public Sleeper API.
   games as 0), snap share over the last 2, the same weekly bars, his injury status and Sleeper adds; own filter
   chips. **Weekly bars in both sections = points** (height scaled to the player's best week shown; snap % in the hover
   text and the Snaps column; Raymond's call, Nov 16). `bestAvailable` in `utils/trending.js` (tests in `tests/trending.test.js`); same route data, no extra requests.
+  **Taxi squads** (third section, Dec 6, hidden: only with `?preview=on`): every taxi-squad player in the league with
+  his fantasy team (`TeamChip`), sortable by season points, per game played (players with no games last) or the latest
+  week (players who didn't play it last); same chips, columns and bars as Top free agents, the team in place of the
+  notes. `taxiSquads` in `utils/trending.js` (shares `seasonRow` with `bestAvailable`); taxi lists from the rosters
+  `loadLeagueBasics` already loads, so no extra requests.
 - **Player card** (every page, Nov 15) — `PlayerCard/index.svelte` (option A with tabs; canvas boards PlayerCardA4 /
   PlayerCardRB / PlayerCardIDP), mounted once in `src/routes/+layout.svelte`. **Any element with
   `data-player-id="<Sleeper ID>"` opens it** (the card listens for clicks and Enter / Space on the page, capture phase,
@@ -433,12 +438,15 @@ All data comes live from the public Sleeper API.
   deep, so a component's scoped override needs more (e.g. `.rr-avg table.rr-avgTable td`).
 - `Insights/config.js` — `SHOW_PLAYOFF_ODDS = false` hides all percentages, projected records and title odds
   (bracket shows seeds only) from everyone. Raymond doesn't want league mates seeing the odds yet.
-  **Secret switch (Nov 15):** `?odds=on` on any page shows them in that browser from then on, `?odds=off` hides them
-  again (localStorage `rr-odds`; the parameter is removed from the address so screenshots and copied links don't show
-  it). Logic in `utils/oddsSwitch.js` (`tests/oddsSwitch.test.js`); `Insights/OddsSwitch.svelte` (mounted in
-  `src/routes/+layout.svelte`) applies it; `PlayoffProjection` and `TeamBreakdown` read `Insights/playoffOdds.svelte.js`
-  instead of the constant. Each browser (and a home-screen app) keeps its own choice. Not real security: anyone
-  reading the site's code could find it.
+  **Secret switch for all hidden features (Dec 6; was `?odds=on` from Nov 15):** `?preview=on` on any page shows every
+  hidden feature in that browser from then on (the odds and the Players page's Taxi squads), `?preview=off` hides them
+  again (localStorage `rr-preview`; a browser that had the old `rr-odds` choice is carried over once; the parameter is
+  removed from the address so screenshots and copied links don't show it). `?odds=on` no longer works. Logic in
+  `utils/previewSwitch.js` (`tests/previewSwitch.test.js`); `Shared/PreviewSwitch.svelte` (mounted in
+  `src/routes/+layout.svelte`) sets `preview.on` in `utils/preview.svelte.js`, which hidden features read (wrap them in
+  `{#if preview.on}`). `PlayoffProjection` and `TeamBreakdown` read `Insights/playoffOdds.svelte.js`
+  (`SHOW_PLAYOFF_ODDS || preview.on`). Each browser (and a home-screen app) keeps its own choice. Not real security:
+  anyone reading the site's code could find it.
 - `RayPowerRankings` uses the template's `src/lib/BarChart.svelte` with `controlsOnTop` (Raymond's addition).
 
 ### Template files we changed (check these after merging template updates)

@@ -239,33 +239,64 @@ export const BEST_RULES = { minGamesPerGame: 3, recentGames: 3, snapGames: 2 };
  * it; Raymond, Nov 30): [{ id, group, team, points, games, perGame, last (points in the latest week, null when he
  * didn't play), recent (his team's last 3 games, missed games as 0), snaps (last 2 team games), weeks (bars), adds }].
  */
+/**
+ * One player's season line for the Top free agents / Taxi squads tables: { id, group, team, points, games, perGame,
+ * last (points in the latest week, null when he didn't play), recent (his team's last 3 games, missed as 0), snaps
+ * (last 2 team games), weeks (bars) }. A player with no games has zeros.
+ */
+function seasonRow(series, id, p, rules = BEST_RULES) {
+    const games = series.byPlayer[String(id)] ?? {};
+    const latest = series.weeks[series.weeks.length - 1];
+    const played = Object.values(games);
+    const points = round1(played.reduce((s, g) => s + g.pts, 0));
+    const team = p?.t ?? null;
+    const lines = team ? teamLines(series, id, team) : [];
+    const recentLines = lines.slice(-rules.recentGames);
+    return {
+        id: String(id),
+        group: playerGroup(p, TREND_GROUPS),
+        team,
+        points,
+        games: played.length,
+        perGame: played.length ? round1(points / played.length) : 0,
+        last: games[latest] ? round1(games[latest].pts) : null,
+        recent: round1(avg(recentLines.map((l) => l.pts))),
+        snaps: Math.round(avg(lines.slice(-rules.snapGames).map((l) => l.snap))),
+        weeks: shownWeeks(series, id, team, recentLines.map((l) => l.week)),
+    };
+}
+
+/**
+ * Taxi squads (Players page, a hidden feature behind ?preview=on, Raymond, Dec 6): every player on a taxi squad in
+ * the league, with his fantasy team (rosterID), sorted by season points ('total'), points per game ('perGame') or
+ * points in the latest week ('week'). Everyone stays on the list: in the per-game sort players with no games go last,
+ * in the week sort those who didn't play that week go last (each group by season points).
+ * taxi = { [playerID]: rosterID } (from the league's rosters).
+ */
+export function taxiSquads({ weeks = {}, players = {}, taxi = {}, sort = 'total', rules = BEST_RULES }) {
+    const series = seasonSeries(weeks);
+    const rows = Object.entries(taxi ?? {})
+        .filter(([id]) => playerGroup(players?.[id], TREND_GROUPS))
+        .map(([id, rosterID]) => ({ ...seasonRow(series, id, players?.[id], rules), rosterID: String(rosterID) }));
+    const byPoints = (a, b) => b.points - a.points || b.perGame - a.perGame;
+    if (sort === 'week') {
+        return rows.sort((a, b) => (b.last != null) - (a.last != null) || (b.last ?? 0) - (a.last ?? 0) || byPoints(a, b));
+    }
+    if (sort === 'perGame') {
+        return rows.sort((a, b) => (b.games > 0) - (a.games > 0) || b.perGame - a.perGame || byPoints(a, b));
+    }
+    return rows.sort(byPoints);
+}
+
 export function bestAvailable({ weeks = {}, players = {}, rostered = [], adds = {}, sort = 'total', rules = BEST_RULES }) {
     const series = seasonSeries(weeks);
     const onRoster = new Set((rostered ?? []).map(String));
-    const latest = series.weeks[series.weeks.length - 1];
     const rows = [];
-    for (const [id, games] of Object.entries(series.byPlayer)) {
+    for (const id of Object.keys(series.byPlayer)) {
         if (onRoster.has(id)) continue;
         const p = players?.[id];
-        const group = playerGroup(p, TREND_GROUPS);
-        if (!group || !p?.t) continue; // not on an NFL team now
-        const played = Object.values(games);
-        const points = round1(played.reduce((s, g) => s + g.pts, 0));
-        const lines = teamLines(series, id, p.t);
-        const recentLines = lines.slice(-rules.recentGames);
-        rows.push({
-            id,
-            group,
-            team: p.t,
-            points,
-            games: played.length,
-            perGame: round1(points / played.length),
-            last: games[latest] ? round1(games[latest].pts) : null,
-            recent: round1(avg(recentLines.map((l) => l.pts))),
-            snaps: Math.round(avg(lines.slice(-rules.snapGames).map((l) => l.snap))),
-            weeks: shownWeeks(series, id, p.t, recentLines.map((l) => l.week)),
-            adds: adds?.[id] ?? null,
-        });
+        if (!playerGroup(p, TREND_GROUPS) || !p?.t) continue; // not on an NFL team now
+        rows.push({ ...seasonRow(series, id, p, rules), adds: adds?.[id] ?? null });
     }
     if (sort === 'week') {
         return rows.filter((r) => r.last != null).sort((a, b) => b.last - a.last || b.points - a.points);
