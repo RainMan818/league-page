@@ -8,3 +8,5 @@ static/smui-dark.css
 static/smui.css
 build
 .vercel_build_output
+# AAA-Raymond: commit message file Claude writes for him (git commit -F commit-msg.txt)
+commit-msg.txt

@@ -9,10 +9,13 @@ All data comes live from the public Sleeper API.
 - `npm test` — logic tests in `tests/` (plain `node --test`, no extra packages). Run after changing anything in
   `src/lib/AAA-Raymond/utils/` or `RayTransactions/transactionView.js`.
 - `npm run build` / `npm run preview` — production build
-- Raymond runs commands in **Git Bash** (Windows): give bash syntax, not PowerShell (`VAR=1 cmd`, heredocs such as
-  `git commit -F- <<'EOF'` are fine).
-- After a change, give Raymond **only the `git commit` command** (a `git commit -F- <<'EOF' … EOF` block with the
-  message): no `cd`, `npm test` or `git add` chain (Nov 16). He stages and tests himself.
+- Raymond runs commands in **Git Bash** (Windows): give bash syntax, not PowerShell (`VAR=1 cmd`).
+- **Commits (Dec 6):** Raymond pastes through Chrome Remote Desktop, which garbles multi-line pastes (an "n" lands at
+  the start of every line after the first), so never give multi-line commands. Write the commit message to
+  `commit-msg.txt` in the project root (not inside `.git`: the remote tools can't write there), then give single-line
+  commands, each in its own block: `git rm …` / `git add …` when files are new or deleted (`commit-msg.txt`
+  is in `.gitignore`), then `git commit -F commit-msg.txt && rm commit-msg.txt`. No `cd` or `npm test` chain; he tests
+  himself. (Nov 16 to Dec 6 this was a `git commit -F- <<'EOF'` block.)
 - SvelteKit 2.70.4 with `@sveltejs/adapter-vercel` 6.3.5 (Nov 15), so `npm run build` works locally on Node 24
   (adapter 5.x refused Node 24 outside Vercel; Node 24 support arrived in 6.2.0). Update the two together: adapter
   6.3.1+ reads `builder.config.kit.experimental.remoteFunctions`, which old SvelteKit (2.16) doesn't have, so the
