@@ -208,7 +208,18 @@
       </thead>
       <tbody>
         {#each rows as r (isCareer ? r.season : r.week)}
-          {#if !isCareer && !r.cells}
+          {#if !isCareer && r.status === "projected"}
+            <!-- a game yet to be played: dashes (Raymond, Dec 22) -->
+            <tr class="rr-pcUpcoming">
+              <td class="rr-pcLeft rr-pcMuted">{r.week}</td>
+              <td class="rr-pcLeft rr-pcNowrap">{opponentLabel(r.opp, r.away)}</td>
+              <td class="rr-pcSoft">–</td>
+              <td class="rr-pcSoft">–</td>
+              {#each groups as g (g.key)}
+                {#each g.cols as c, ci (c.key)}<td class:rr-pcSep={ci === 0} class="rr-pcZero">–</td>{/each}
+              {/each}
+            </tr>
+          {:else if !isCareer && !r.cells}
             <tr>
               <td class="rr-pcLeft rr-pcMuted">{r.week}</td>
               <td colspan={3 + groups.reduce((n, g) => n + g.cols.length, 0)} class="rr-pcLeft rr-pcNote">

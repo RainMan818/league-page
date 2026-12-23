@@ -364,7 +364,9 @@ All data comes live from the public Sleeper API.
   Overview: tiles (points and per game through Sleeper's last scored week, position rank among rostered players or the
   best game, projected per game over the next 4 game weeks), a scrollable strip of week cards (played / LIVE weeks
   open their scoring breakdown: every stat × the league's scoring; projected, bye and "didn't play" weeks are shown,
-  not clickable) and the breakdown. Stats: six stat tiles per position and the game log. History: "Transactions"
+  not clickable) and the breakdown. Stats: six stat tiles per position and the game log (week 1 first through the
+  season's last week, Raymond, Dec 22: byes and missed games as notes, games yet to be played as dashes, with the
+  opponent but no @ / vs since projections don't say home or away; `gameLog`). History: "Transactions"
   (draft picks, trades with what every team got, waiver claims / pickups / drops) and the career table.
   **Game log and career share one set of columns per position** (`statGroups` in `utils/playerCard.js`, Raymond's
   calls): WK/SEASON, OPP/G, SNAPS/PTS, PTS/PER G, then the stat groups; non-QB offense = Receiving + Rushing (WR/TE

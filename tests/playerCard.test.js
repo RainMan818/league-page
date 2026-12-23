@@ -131,12 +131,17 @@ test('opponent labels', () => {
     assert.equal(opponentLabel(null, true), '');
 });
 
-test('game log: newest first, through the last played week, byes and missed games kept', () => {
+test('game log: week 1 first through the last week, byes, missed and upcoming games kept', () => {
     const cards = weekCards({ weekly: CASHMAN, projections: CASHMAN_WI, scoring: SCORING, lastWeek: 12, currentWeek: 10 });
     const log = gameLog({ weekly: CASHMAN, cards, scoring: SCORING, group: 'LB' });
-    assert.deepEqual(log.map((r) => `${r.week}:${r.status}:${r.points ?? '-'}`), ['9:played:18', '8:played:10.5', '7:played:42', '6:bye:-', '5:out:-', '4:bye:-', '3:bye:-', '2:bye:-', '1:bye:-']);
-    assert.equal(log[0].snaps, 86);
-    assert.deepEqual(log[2].cells[0].map((c) => c.text), ['12', '8', '2']);
+    assert.deepEqual(log.map((r) => `${r.week}:${r.status}:${r.points ?? '-'}`), [
+        '1:bye:-', '2:bye:-', '3:bye:-', '4:bye:-', '5:out:-', '6:bye:-', '7:played:42', '8:played:10.5', '9:played:18',
+        '10:projected:-', '11:projected:-', '12:projected:-',
+    ]);
+    assert.equal(log[8].snaps, 86);
+    assert.deepEqual(log[6].cells[0].map((c) => c.text), ['12', '8', '2']);
+    // upcoming games carry the opponent, no stats
+    assert.deepEqual({ opp: log[10].opp, cells: log[10].cells, points: log[10].points }, { opp: 'SF', cells: undefined, points: undefined });
 });
 
 test('season so far: games, points, summed stats and snap share', () => {

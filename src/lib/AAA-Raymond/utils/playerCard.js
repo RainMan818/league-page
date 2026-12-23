@@ -204,19 +204,18 @@ export function defaultWeek(cards = []) {
 export const opponentLabel = (opp, away) => (!opp ? '' : away == null ? opp : `${away ? '@' : 'vs'} ${opp}`);
 
 /**
- * Game log rows, newest first: { week, status, opp, away, snaps, points, cells }. Weeks after the last played one
- * are left out; byes and missed games stay in as rows without stats.
+ * Game log rows, week 1 first through the last week (Raymond, Dec 22; was newest first, played weeks only):
+ * { week, status, opp, away, snaps, points, cells }. Byes, missed games and games yet to be played ('projected': the
+ * card shows dashes) are rows without stats.
  */
 export function gameLog({ weekly = {}, cards = [], scoring = {}, group }) {
-    const lastPlayed = Math.max(0, ...cards.filter((c) => c.status === 'played' || c.status === 'live').map((c) => c.week));
-    return cards
-        .filter((c) => c.week <= lastPlayed && c.status !== 'projected')
+    return [...cards]
+        .sort((a, b) => a.week - b.week)
         .map((c) => {
             const stats = weekly?.[c.week]?.stats;
-            if (!stats || c.status === 'bye' || c.status === 'out') return { week: c.week, status: c.status, opp: c.opp, away: c.away };
+            if (!stats || c.status === 'bye' || c.status === 'out' || c.status === 'projected') return { week: c.week, status: c.status, opp: c.opp, away: c.away };
             return { week: c.week, status: c.status, opp: c.opp, away: c.away, snaps: snapShare(stats, group), points: scoreStats(stats, scoring), cells: statCells(stats, group) };
-        })
-        .reverse();
+        });
 }
 
 /** Season so far from the weekly answer: { games, points, stats (summed), snaps (share) }. throughWeek limits it. */
