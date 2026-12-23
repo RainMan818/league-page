@@ -5,20 +5,22 @@
   phones; Escape, ✕ or the backdrop closes it.
   Overview: season tiles, a scrollable strip of week cards (played weeks open their scoring breakdown, projected
   weeks are just shown), the breakdown. Stats: stat tiles and the game log. History: the player's league moves
-  (drafts, trades, waivers) and career table. Game log and career use the same stat columns per position
-  (utils/playerCard.js statGroups). Data: cardData.js.
+  (drafts, trades, waivers) and career table. News (Dec 22): his RotoWire updates from ESPN's feed
+  (utils/playerNews.js). Game log and career use the same stat columns per position (utils/playerCard.js
+  statGroups). Data: cardData.js.
 -->
 <script>
   import { tick } from "svelte";
   import { playerCard, openPlayerCard, closePlayerCard } from "./playerCard.svelte.js";
-  import { loadCard, loadHistory, teamInfo } from "./cardData.js";
+  import { loadCard, loadHistory, loadNews, teamInfo } from "./cardData.js";
   import { posColor } from "../../utils/positions.js";
   import { scoreBreakdown, statGroups, opponentLabel } from "../../utils/playerCard.js";
   import { transactionSides, parseTransactionDate } from "../RayTransactions/transactionView.js";
   import { ordinal } from "../Shared/format.js";
   import Loading from "../Shared/Loading.svelte";
 
-  const TABS = ["Overview", "Stats", "History"];
+  const TABS = ["Overview", "Stats", "History", "News"];
+  const NEWS_FIRST = 10;
   const STATUS = { starting: "starting", bench: "on the bench", taxi: "on the taxi squad", ir: "on IR" };
 
   let card = $state.raw(null);
@@ -27,6 +29,9 @@
   let selected = $state(null);
   let history = $state.raw(null);
   let historyError = $state(false);
+  let news = $state.raw(null); // { items, noID }
+  let newsError = $state(false);
+  let newsShown = $state(NEWS_FIRST);
   let dialog = $state(null);
   let strip = $state(null);
   let opener = null;
@@ -40,6 +45,9 @@
     error = null;
     history = null;
     historyError = false;
+    news = null;
+    newsError = false;
+    newsShown = NEWS_FIRST;
     tab = "Overview";
     loadCard(id)
       .then((c) => {
@@ -65,6 +73,22 @@
       .catch((e) => {
         console.error(e);
         if (!cancelled) historyError = true;
+      });
+    return () => (cancelled = true);
+  });
+
+  // News: loaded the first time the tab opens (one request to ESPN, kept for the page load)
+  $effect(() => {
+    if (tab !== "News" || !card || news || newsError) return;
+    let cancelled = false;
+    const forCard = card;
+    loadNews(forCard)
+      .then((n) => {
+        if (!cancelled && card === forCard) news = n;
+      })
+      .catch((e) => {
+        console.error(e);
+        if (!cancelled) newsError = true;
       });
     return () => (cancelled = true);
   });
@@ -362,6 +386,31 @@
             {@render statTable(card.log, ["WK", "OPP", "SNAPS", "PTS"], false)}
           {:else}
             <p class="rr-pcNote">No games yet this season.</p>
+          {/if}
+        {:else if tab === "News"}
+          <span class="rr-pcKicker">Player news</span>
+          {#if newsError}
+            <p class="rr-pcNote">His news couldn't be loaded right now. Try again later.</p>
+          {:else if !news}
+            <Loading message="Loading his news..." margin="24px auto" />
+          {:else if news.noID}
+            <p class="rr-pcNote">No news source for this player yet. If the site just updated, his news shows once your browser refreshes its player list (within a day).</p>
+          {:else if !news.items.length}
+            <p class="rr-pcNote">No recent news for this player.</p>
+          {:else}
+            <ol class="rr-pcNews">
+              {#each news.items.slice(0, newsShown) as n (n.id)}
+                <li>
+                  <span class="rr-pcNewsWhen">{n.ago}</span>
+                  <b>{n.headline}</b>
+                  {#if n.story}<p>{n.story}</p>{/if}
+                </li>
+              {/each}
+            </ol>
+            {#if news.items.length > newsShown}
+              <button type="button" class="rr-pcMore" onclick={() => (newsShown += NEWS_FIRST)}>Show {Math.min(NEWS_FIRST, news.items.length - newsShown)} more ▾</button>
+            {/if}
+            <p class="rr-pcNote rr-pcCredit">News from RotoWire, via ESPN.</p>
           {/if}
         {:else}
           <span class="rr-pcKicker">Transactions</span>
@@ -941,6 +990,58 @@
 
   .rr-pcEvLine b {
     color: var(--or-text, var(--g111));
+  }
+
+  /* News tab (Dec 22): RotoWire updates, newest first */
+  .rr-pcNews {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rr-pcNews li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 0;
+    border-top: 1px solid var(--pcLine);
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+
+  .rr-pcNews li:first-child {
+    border-top: 0;
+    padding-top: 2px;
+  }
+
+  .rr-pcNewsWhen {
+    font: 700 0.6rem "Roboto", sans-serif;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pcGray);
+  }
+
+  .rr-pcNews p {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--pcMuted);
+  }
+
+  .rr-pcMore {
+    align-self: center;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--pcLine);
+    background: none;
+    color: var(--or-cyan, #0b8a9a);
+    font: 600 0.75rem "Roboto", sans-serif;
+    cursor: pointer;
+  }
+
+  .rr-pcCredit {
+    font-size: 0.68rem;
   }
 
   /* phones: a bottom sheet; header and tabs stay put, the rest scrolls */

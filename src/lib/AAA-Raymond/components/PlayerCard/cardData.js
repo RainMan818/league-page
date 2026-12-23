@@ -1,13 +1,15 @@
 // Site glue for the player card: league data the pages already load, plus the player's stats (utils/playerStats.js).
 // Overview / Stats cost one Sleeper request per player per page load (the season week by week); History adds the
 // drafts and transactions (shared with the Drafts and Trades pages, mostly saved in the browser) and one request per
-// past season the first time (saved for good). The math lives in utils/playerCard.js.
+// past season the first time (saved for good); News is one request to ESPN's news feed per player per page load (no
+// Sleeper requests). The math lives in utils/playerCard.js.
 import { get } from 'svelte/store';
 import { matchupsStore } from '$lib/stores';
 import { getPreviousDrafts, getLeagueTransactions } from '$lib/utils/helper';
 import { getTeamFromTeamManagers } from '$lib/utils/helperFunctions/universalFunctions';
 import { loadLeagueBasics } from '../../utils/leagueContext.js';
 import { weeklyStats, seasonTotals } from '../../utils/playerStats.js';
+import { playerNewsUrl, playerNewsItems } from '../../utils/playerNews.js';
 import {
     cardGroup, weekCards, defaultWeek, gameLog, seasonSoFar, statTiles, upcomingProjection, lastFantasyWeek,
     leaguePoints, positionRank, rosterSpot, draftHistory, transactionHistory, leagueHistory, careerSeasons, careerRows,
@@ -121,4 +123,24 @@ export async function loadHistory(card) {
         })
     );
     return { timeline, career: careerRows(totals, scoring, group) };
+}
+
+// ---- News tab: the player's RotoWire updates from ESPN's feed, once per player per page load
+const newsCache = new Map();
+
+/** { items, noID }: noID when the site's player list has no ESPN ID for him (or the saved list predates them). */
+export function loadNews(card) {
+    const espnID = card?.player?.e;
+    if (!espnID) return Promise.resolve({ items: [], noID: true });
+    if (!newsCache.has(espnID)) {
+        const request = fetch(playerNewsUrl(espnID))
+            .then((res) => {
+                if (!res.ok) throw new Error(`ESPN news ${res.status}`);
+                return res.json();
+            })
+            .then((answer) => ({ items: playerNewsItems(answer), noID: false }));
+        request.catch(() => newsCache.delete(espnID)); // a failed load can be tried again
+        newsCache.set(espnID, request);
+    }
+    return newsCache.get(espnID);
 }

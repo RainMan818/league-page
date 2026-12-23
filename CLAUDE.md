@@ -361,6 +361,7 @@ All data comes live from the public Sleeper API.
   depth chart), Matchups (lineups), manager pages (lineup), Drafts (past picks), Trades & Waivers (player names) and
   the recap's players of the week. `openPlayerCard(id)` in `PlayerCard/playerCard.svelte.js` opens it from code.
   Pop-up ≥700px, bottom sheet below (fixed height so tabs don't jump); Escape / ✕ / backdrop close it.
+  **Tabs: Overview, Stats, History, News** (News added Dec 22 as the 4th; History stays 3rd, Raymond).
   Overview: tiles (points and per game through Sleeper's last scored week, position rank among rostered players or the
   best game, projected per game over the next 4 game weeks), a scrollable strip of week cards (played / LIVE weeks
   open their scoring breakdown: every stat × the league's scoring; projected, bye and "didn't play" weeks are shown,
@@ -380,6 +381,15 @@ All data comes live from the public Sleeper API.
   time (`utils/playerStats.js` `seasonTotals`, saved for good under `pstats/v1/<id>/<season>` in `rr-pastSeasons`;
   bump `PLAYER_STATS_VERSION` if `trimStats` changes). Before a season's first game the card shows last season.
   Team names follow the site rule (each team's current name in every season); manager names are per season.
+  **News** (Dec 22, Raymond's calls: a 4th tab, RotoWire updates only): the player's RotoWire blurbs (the same short
+  news Sleeper's app shows: injuries, practice reports, game lines), newest first, 10 then "Show 10 more", each with
+  when, the update in bold and RotoWire's analysis under it; "News from RotoWire, via ESPN." Source: ESPN's public
+  fantasy news feed (`site.api.espn.com/apis/fantasy/v2/games/ffl/news/players?playerId=<ESPN ID>&limit=50`,
+  unofficial but answers browsers directly; it also lists ESPN articles that mention him, which are left out). The
+  ESPN ID comes from Sleeper's `espn_id`, added to the player list as `e` by `src/routes/api/fetch_players_info`
+  (browsers re-download that list every 24h; before then the tab says his news shows within a day). One request
+  to ESPN per player per page load, only when the tab opens; no Sleeper requests. `utils/playerNews.js`
+  (`tests/playerNews.test.js`), `loadNews` in `cardData.js`.
 
 ### Shared building blocks
 - `utils/leagueContext.js` — `loadLeagueBasics()` (nflState, managers, leagueData, rosters, `divisions`

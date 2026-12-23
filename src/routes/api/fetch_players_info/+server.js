@@ -81,6 +81,10 @@ const computePlayers = (playerData, weeklyData, scoringSettings) => {
         if(projPlayer.team && projPlayer.injury_status) {
             player.is = projPlayer.injury_status;
         }
+        // AAA-Raymond: ESPN's player ID, for the player card's News tab (utils/playerNews.js)
+        if(projPlayer.espn_id) {
+            player.e = String(projPlayer.espn_id);
+        }
 
         computedPlayers[id] = player;
     }
