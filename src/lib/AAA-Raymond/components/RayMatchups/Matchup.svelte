@@ -106,12 +106,12 @@
     <span class="rr-scores">
       <span class="rr-score rr-scoreL">
         <span class="rr-total" class:rr-lead={lead === "home"}>{fmt(home.total)}</span>
-        {#if current}<span class="rr-proj">proj {home.proj.toFixed(1)}{#if home.max != null} · <b class="rr-max">max {home.max.toFixed(1)}</b>{/if}</span>{/if}
+        {#if current}<span class="rr-proj">proj {home.proj.toFixed(1)}{#if home.max != null}{" · "}<span class="rr-max">max {home.max.toFixed(1)}</span>{/if}</span>{/if}
       </span>
       <span class="rr-vs">VS</span>
       <span class="rr-score rr-scoreR">
         <span class="rr-total" class:rr-lead={lead === "away"}>{fmt(away.total)}</span>
-        {#if current}<span class="rr-proj">proj {away.proj.toFixed(1)}{#if away.max != null} · <b class="rr-max">max {away.max.toFixed(1)}</b>{/if}</span>{/if}
+        {#if current}<span class="rr-proj">proj {away.proj.toFixed(1)}{#if away.max != null}{" · "}<span class="rr-max">max {away.max.toFixed(1)}</span>{/if}</span>{/if}
       </span>
     </span>
     {@render teamSide(away, lead === "away", "right")}
@@ -272,9 +272,9 @@
     white-space: nowrap;
   }
 
+  /* max: bold, in proj's color (Raymond, Dec 22) */
   .rr-max {
-    font-weight: 600;
-    color: var(--or-cyan, var(--g555));
+    font-weight: 700;
   }
 
   .rr-vs {
