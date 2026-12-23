@@ -148,6 +148,10 @@ All data comes live from the public Sleeper API.
 - **Trophy Room** (`/awards`) — just `SeasonAwards/TrophyRoomAwards`: a season picker for every season whose regular
   season is over (2022 onward). Opens on the regular-season awards (`prefer="regular"`); the toggle has Regular season
   on the left everywhere (the homepage still opens on the post-season once the championship is decided).
+  **Links** (Raymond, Dec 22): `/awards?season=2025&view=post` (or `view=regular`; post-season / playoffs work too)
+  opens that season and group; picking a season or the toggle rewrites the address with SvelteKit's shallow
+  `replaceState` (no history entry), so a copied address opens the same view. SeasonAwards' picked group is the
+  bindable prop `pick` (not `group`: `bind:group` is Svelte's radio-button directive and won't compile).
   All-League Team: offense in the left column (QB … SF), defense in the right (IDP, DL, LB, DB), stacked on phones.
   It counts **every point a player scored during the season** (Raymond, Nov 18; awards cache v12);
   the other player awards (MVP, DPOY, rookies) still count starting-lineup points only. The template's podium list (the deleted `src/lib/Awards/Awards.svelte`, `getAwards()`) is no
@@ -187,6 +191,15 @@ All data comes live from the public Sleeper API.
   teams). Phones get one list per round. Before the regular season is fully scored the teams come from today's seeds
   (league rule, `reseed` in `utils/playoffBracket.js`) with later games as "Winner of #4 / #5", not Sleeper's
   placeholder bracket. A playoff week in progress shows LIVE + "Refresh scores" (one request, 30-second cooldown).
+  **Projections** (Raymond, Dec 22): a game not yet final shows each team's projected score on its card ("proj
+  214.0": its starters' projections, `starterProjections`; this season only), and the selected game's lineups show
+  "proj · max" like the regular season (Matchup gets `leagueData` + `gameOf`: final = every game done, upcoming =
+  none, live = Sleeper's NFL schedule, one request). This season's next playoff week is loaded too (Sleeper's
+  `week`, which moves on before `display_week`), so upcoming games have lineups. Sleeper records a round's results
+  (`w` / `l`) a day or two after the week is scored; until then `buildBracket` decides a finished game by its score
+  (lower moves on in a Toilet Bowl; `inferred: true`, not used to read the losers bracket's format) and fills the next
+  round's teams from it, so the semifinals show their teams and projections right away. The bracket opens on the
+  next game to be played once a round is over (`defaultGame`).
   The Toilet Bowl here is lose-to-move-on (Sleeper records the lower score as `w`); `buildBracket` reads that from the
   results. Card in `RayMatchups/BracketCard`. Requests: the two brackets (saved for finished seasons) and the playoff
   weeks that have started; the template's `getBrackets()` is no longer loaded on the Matchups page.

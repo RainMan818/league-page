@@ -2,9 +2,12 @@
   The Trophy Room (/awards): season awards for every season, one season at a time with a season picker.
   A season is listed once its regular season is over. Past seasons are loaded only when picked and are then
   saved in the browser (see utils/seasonData.js), so browsing them costs Sleeper nothing after the first look.
+  Links (Raymond, Dec 22): /awards?season=2025&view=post (or view=regular) opens that season and group; picking a
+  season or a group updates the address (no new history entry), so a copied link opens the same view.
 -->
 <script>
   import { onMount } from "svelte";
+  import { replaceState } from "$app/navigation";
   import { getLeagueTeamManagers, getNflState, gotoManager } from "$lib/utils/helper";
   import { leagueSeasons, loadSeasonAwards, seasonPhase } from "../../utils/seasonData.js";
   import Loading from "../Shared/Loading.svelte";
@@ -17,6 +20,35 @@
   let seasons = $state.raw([]); // [{ leagueID, season }]
   let selected = $state(null); // leagueID
   let managers = $state.raw(null);
+  let view = $state(null); // "regular" | "post" | null (the default: regular season first)
+
+  // ?view=: post / postseason / playoffs, or regular
+  const viewFrom = (v) => {
+    const s = String(v ?? "").toLowerCase();
+    if (["post", "postseason", "post-season", "playoffs"].includes(s)) return "post";
+    if (["regular", "regular-season", "season"].includes(s)) return "regular";
+    return null;
+  };
+  // the address follows the season and group shown, so copying it links straight here
+  function writeUrl() {
+    const url = new URL(window.location.href);
+    if (season) url.searchParams.set("season", String(season));
+    if (view) url.searchParams.set("view", view);
+    else url.searchParams.delete("view");
+    try {
+      replaceState(url, {});
+    } catch {
+      history.replaceState(history.state, "", url); // before the router is ready
+    }
+  }
+  const pickSeason = (leagueID) => {
+    show(leagueID);
+    writeUrl();
+  };
+  const pickView = (v) => {
+    view = v;
+    writeUrl();
+  };
 
   // per-season results, so flipping back to a season doesn't reload it
   let results = $state.raw({}); // leagueID -> { status, awards, error }
@@ -58,7 +90,11 @@
         return;
       }
       status = "ready";
-      show(seasons[0].leagueID);
+      // a link: ?season=2025&view=post
+      const params = new URL(window.location.href).searchParams;
+      const linked = seasons.find((s) => String(s.season) === params.get("season"));
+      view = viewFrom(params.get("view"));
+      show((linked ?? seasons[0]).leagueID);
     } catch (err) {
       console.error(err);
       errorMessage = err?.message ?? String(err);
@@ -78,7 +114,7 @@
     <h3>Trophy Room</h3>
     <div class="rr-seasonPick" role="tablist" aria-label="Season">
       {#each seasons as s (s.leagueID)}
-        <button type="button" role="tab" aria-selected={s.leagueID === selected} class:rr-on={s.leagueID === selected} onclick={() => show(s.leagueID)}>
+        <button type="button" role="tab" aria-selected={s.leagueID === selected} class:rr-on={s.leagueID === selected} onclick={() => pickSeason(s.leagueID)}>
           {s.season}
         </button>
       {/each}
@@ -90,7 +126,7 @@
       <Loading message="Couldn't build the {season} awards: {current.error}" progress={false} margin="40px auto" />
     {:else}
       {#key selected}
-        <SeasonAwards awards={current.awards} {teamFor} {onTeamClick} prefer="regular" />
+        <SeasonAwards awards={current.awards} {teamFor} {onTeamClick} prefer="regular" bind:pick={() => view, pickView} />
       {/key}
     {/if}
   </section>

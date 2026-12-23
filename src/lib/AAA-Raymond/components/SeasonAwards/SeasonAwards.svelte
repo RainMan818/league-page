@@ -10,13 +10,14 @@
   import { pts, signed, record } from "../Shared/format.js";
   import { posColor } from "../../utils/positions.js";
 
-  // prefer: the group shown first when both are ready ("post" or "regular")
-  let { awards, teamFor, onTeamClick = null, title = null, prefer = "post" } = $props();
+  // prefer: the group shown first when both are ready ("post" or "regular"); pick: the one picked ("post" /
+  // "regular", or null for prefer), bindable so the Trophy Room can put it in its address (Dec 22; not named
+  // "group": bind:group is Svelte's radio-button directive)
+  let { awards, teamFor, onTeamClick = null, title = null, prefer = "post", pick = $bindable(null) } = $props();
 
   const hasPost = $derived(!!awards?.post);
   const hasRegular = $derived(!!awards?.regular);
-  let group = $state(null);
-  const shown = $derived(group ?? (hasPost && (prefer === "post" || !hasRegular) ? "post" : "regular"));
+  const shown = $derived(pick ?? (hasPost && (prefer === "post" || !hasRegular) ? "post" : "regular"));
 
   const clickFor = (id) => (onTeamClick && id ? () => onTeamClick(id) : null);
   const name = (id) => teamFor(id)?.name ?? "Unknown team";
@@ -189,7 +190,7 @@
     {#if hasPost && hasRegular}
       <Toggle
         options={[{ value: "regular", label: "Regular season" }, { value: "post", label: "Post-season" }]}
-        bind:value={() => shown, (v) => (group = v)}
+        bind:value={() => shown, (v) => (pick = v)}
         label="Award group"
       />
     {/if}

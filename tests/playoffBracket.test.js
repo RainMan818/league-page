@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from 'assert/strict';
 import { test } from 'node:test';
-import { buildBracket, reseed, seedOrder, sourceLabel, defaultGame, roundWeeks, toiletBowlSetting, losersBracketName, losersFinish } from '../src/lib/AAA-Raymond/utils/playoffBracket.js';
+import { buildBracket, reseed, seedOrder, sourceLabel, defaultGame, roundWeeks, toiletBowlSetting, losersBracketName, losersFinish, starterProjections } from '../src/lib/AAA-Raymond/utils/playoffBracket.js';
 
 // the real 2025 brackets (league 1181324955627573248) and playoff scores
 const WB = [
@@ -136,4 +136,50 @@ test('during a playoff week: live games score, later ones wait', () => {
     assert.equal(v.winner, null);
     assert.equal(defaultGame(v), 3);
     assert.ok(v.lines.every((l) => l.style !== 'win'));
+});
+
+// the real 2026 winners bracket on Dec 22 (league 1314319869289717760): week 15 is scored, but Sleeper hasn't recorded
+// the wild-card results, so the semifinals still wait on "w of 1 / 2"
+const WB26 = [
+    { m: 1, r: 1, l: null, w: null, t1: 3, t2: 12 }, { m: 2, r: 1, l: null, w: null, t1: 9, t2: 1 },
+    { m: 3, r: 2, l: null, w: null, t1: 4, t2: null, t2_from: { w: 1 } }, { m: 4, r: 2, l: null, w: null, t1: 6, t2: null, t2_from: { w: 2 } },
+    { p: 5, m: 5, r: 2, l: null, w: null, t1: null, t2: null, t2_from: { l: 2 }, t1_from: { l: 1 } },
+    { p: 1, m: 6, r: 3, l: null, w: null, t1: null, t2: null, t2_from: { w: 4 }, t1_from: { w: 3 } },
+    { p: 3, m: 7, r: 3, l: null, w: null, t1: null, t2: null, t2_from: { l: 4 }, t1_from: { l: 3 } },
+];
+const SEEDS26 = { 4: 1, 6: 2, 1: 3, 3: 4, 12: 5, 9: 6 };
+const WEEKS26 = {
+    15: [{ roster_id: 3, points: 209.54 }, { roster_id: 12, points: 254.32 }, { roster_id: 9, points: 257.8 }, { roster_id: 1, points: 240.8 }],
+    16: [4, 12, 6, 9, 3, 1].map((r) => ({ roster_id: r, points: 0, starters: [`p${r}a`, `p${r}b`, '0'] })),
+};
+const PLAYERS26 = Object.fromEntries([4, 12, 6, 9, 3, 1].flatMap((r) => [[`p${r}a`, { wi: { 16: { p: String(100 + r) } } }], [`p${r}b`, { wi: { 16: { p: '20.25' } } }]]));
+
+test('a scored round Sleeper has not recorded yet: winners from the score move on, with projections for what is next', () => {
+    const projections = starterProjections({ 16: WEEKS26[16] }, PLAYERS26);
+    assert.equal(projections[16]['4'], 124.25); // 104 + 20.25 (the empty slot counts 0)
+    const v = buildBracket(WB26, { weeks: WEEKS26, playoffWeekStart: 15, seeds: SEEDS26, lastScored: 15, liveWeek: 15, projections });
+    assert.deepEqual([v.games[1].winner, v.games[1].loser, v.games[1].inferred], ['12', '3', true]);
+    assert.deepEqual([v.games[2].winner, v.games[2].loser], ['9', '1']);
+    assert.equal(v.games[1].status, 'final');
+    // semifinals: the #1 / #2 byes against the wild-card winners; the 5th-place game gets the losers
+    assert.deepEqual(v.games[3].sides.map((sd) => [sd.rosterID, sd.seed, sd.proj, sd.points]), [['4', 1, 124.25, null], ['12', 5, 132.25, null]]);
+    assert.deepEqual(v.games[4].sides.map((sd) => sd.rosterID), ['6', '9']);
+    assert.deepEqual(v.games[5].sides.map((sd) => sd.rosterID), ['3', '1']);
+    assert.equal(v.games[3].status, 'upcoming');
+    assert.equal(v.games[1].sides[0].proj, null); // finished games show scores, not projections
+    assert.deepEqual(v.final.sides.map((sd) => sd.rosterID), [null, null]); // the final waits on week 16
+    assert.equal(sourceLabel(v.final.sides[0], v.games), 'Winner of #1 / #5');
+    assert.equal(defaultGame(v), 3); // opens on the next game to be played
+    // a recorded result still wins over the score
+    const recorded = WB26.map((m) => (m.m === 1 ? { ...m, w: 3, l: 12 } : m));
+    assert.equal(buildBracket(recorded, { weeks: WEEKS26, playoffWeekStart: 15, seeds: SEEDS26, lastScored: 15 }).games[3].sides[1].rosterID, '3');
+});
+
+test('a Toilet Bowl read from the score: the lower score moves on', () => {
+    const lb = [{ m: 1, r: 1, w: null, l: null, t1: 7, t2: 8 }, { p: 1, m: 2, r: 2, w: null, l: null, t1: 5, t2: null, t2_from: { w: 1 } }];
+    const wk = { 15: [{ roster_id: 7, points: 150 }, { roster_id: 8, points: 120 }] };
+    const v = buildBracket(lb, { weeks: wk, playoffWeekStart: 15, losers: true, lastScored: 15, losersAdvanceDefault: true });
+    assert.equal(v.games[1].winner, '8');
+    assert.equal(v.games[2].sides[1].rosterID, '8');
+    assert.equal(buildBracket(lb, { weeks: wk, playoffWeekStart: 15, losers: true, lastScored: 15, losersAdvanceDefault: false }).games[2].sides[1].rosterID, '7');
 });

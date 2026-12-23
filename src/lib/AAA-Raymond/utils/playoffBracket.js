@@ -114,9 +114,27 @@ export function losersFinish(losersBracket = [], toiletBowl = true) {
 /** The losers bracket's name for the page's button and title. */
 export const losersBracketName = (view) => (view && !view.losersAdvance ? 'Consolation' : 'Toilet Bowl');
 
+/**
+ * Each team's projected score per week from its starters (Raymond, Dec 22: the bracket shows projections):
+ * weeks = { [week]: raw Sleeper matchup entries } -> { [week]: { [rosterID]: projection } }, from the site's player
+ * map (wi[week].p). Only the weeks passed in (the bracket passes the current season's).
+ */
+export function starterProjections(weeks = {}, players = {}) {
+    const out = {};
+    for (const [week, entries] of Object.entries(weeks ?? {})) {
+        out[week] = {};
+        for (const e of entries ?? []) {
+            const total = (e?.starters ?? []).reduce((sum, id) => sum + (id && id !== '0' ? parseFloat(players?.[id]?.wi?.[week]?.p) || 0 : 0), 0);
+            out[week][String(e.roster_id)] = Math.round(total * 100) / 100;
+        }
+    }
+    return out;
+}
+
 export function buildBracket(bracket = [], {
     weeks = {}, playoffWeekStart = 15, roundType = 0, seeds = {}, losers = false, totalTeams = 12,
     liveWeek = null, lastScored = 99, losersAdvanceDefault = true, playoffTeams = Math.round(totalTeams / 2),
+    projections = {},
 } = {}) {
     if (!bracket.length) return null;
     const rounds = Math.max(...bracket.map((m) => m.r));
@@ -132,31 +150,55 @@ export function buildBracket(bracket = [], {
         }
         return any ? Math.round(total * 100) / 100 : null;
     };
+    const projFor = (rosterID, gameWeeks) => {
+        const values = gameWeeks.map((w) => projections?.[w]?.[rosterID]).filter((v) => typeof v === 'number');
+        return values.length ? Math.round(values.reduce((a, b) => a + b, 0) * 100) / 100 : null;
+    };
     const games = {};
-    for (const match of bracket) {
+    const results = {}; // m -> { winner, loser }, recorded by Sleeper or read from the final score
+    for (const match of [...bracket].sort((a, b) => a.r - b.r || a.m - b.m)) {
         const gameWeeks = roundWeeks(match.r, rounds, playoffWeekStart, roundType);
-        const winner = match.w != null ? String(match.w) : null;
+        const recorded = match.w != null ? String(match.w) : null;
         let status = 'upcoming';
-        if (winner) status = 'final';
+        if (recorded) status = 'final';
         else if (gameWeeks.every((w) => w <= lastScored)) status = 'final';
         else if (liveWeek != null && gameWeeks.some((w) => w <= liveWeek)) status = 'live';
         const sides = sidesOf(match).map((s) => {
-            const rosterID = s.team != null ? String(s.team) : null;
+            let rosterID = s.team != null ? String(s.team) : null;
+            // Sleeper fills the next round only once it records the result; until then take it from the earlier game
+            if (!rosterID && s.from) {
+                const src = results[fromGame(s.from)];
+                rosterID = (s.from.w != null ? src?.winner : src?.loser) ?? null;
+            }
             return {
                 rosterID,
                 seed: rosterID ? seeds[rosterID] ?? null : null,
                 points: rosterID && status !== 'upcoming' ? pointsFor(rosterID, gameWeeks) : null,
+                proj: rosterID && status !== 'final' ? projFor(rosterID, gameWeeks) : null,
                 from: s.from ? { kind: s.from.w != null ? 'w' : 'l', m: fromGame(s.from) } : null,
-                won: winner ? rosterID === winner : null,
+                won: null,
             };
         });
-        games[match.m] = { m: match.m, round: match.r, p: match.p ?? null, weeks: gameWeeks, sides, winner, loser: match.l != null ? String(match.l) : null, status };
+        // a finished game Sleeper hasn't recorded yet (it does so a day or two later): the score decides; in a
+        // Toilet Bowl the lower score moves on
+        let winner = recorded;
+        let inferred = false;
+        if (!winner && status === 'final' && sides.every((sd) => sd.rosterID && sd.points != null) && sides[0].points !== sides[1].points) {
+            const lowerMovesOn = losers && losersAdvanceDefault;
+            const firstWins = lowerMovesOn ? sides[0].points < sides[1].points : sides[0].points > sides[1].points;
+            winner = sides[firstWins ? 0 : 1].rosterID;
+            inferred = true;
+        }
+        for (const sd of sides) sd.won = winner ? sd.rosterID === winner : null;
+        const loser = match.l != null ? String(match.l) : winner ? sides.find((sd) => sd.rosterID && sd.rosterID !== winner)?.rosterID ?? null : null;
+        results[match.m] = { winner, loser };
+        games[match.m] = { m: match.m, round: match.r, p: match.p ?? null, weeks: gameWeeks, sides, winner, loser, status, inferred };
     }
 
     // does the lower score move on? (read from decided games; Sleeper always records the advancing team as w)
     let losersAdvance = false;
     if (losers) {
-        const decided = Object.values(games).filter((g) => g.winner && g.sides.every((s) => s.points != null) && g.sides[0].points !== g.sides[1].points);
+        const decided = Object.values(games).filter((g) => g.winner && !g.inferred && g.sides.every((s) => s.points != null) && g.sides[0].points !== g.sides[1].points);
         losersAdvance = decided.length
             ? decided.filter((g) => g.sides.find((s) => s.won).points < g.sides.find((s) => !s.won).points).length > decided.length / 2
             : losersAdvanceDefault;
@@ -265,13 +307,21 @@ export function sourceLabel(side, games) {
     return `${name}${number} ${result}`;
 }
 
-/** The game to show first: a live one, else the final once decided, else the first game of the first round. */
+/**
+ * The game to show first: a live one, else the final once decided, else the next game to be played once a round is
+ * over (both teams known; main path before placement games), else the first game of the first round.
+ */
 export function defaultGame(view) {
     if (!view) return null;
     const all = Object.values(view.games);
     const live = all.find((g) => g.status === 'live' && g.sides.every((s) => s.rosterID));
     if (live) return live.m;
     if (view.final?.winner) return view.final.m;
+    const anyFinal = all.some((g) => g.status === 'final');
+    const next = all
+        .filter((g) => g.status === 'upcoming' && g.sides.every((s) => s.rosterID))
+        .sort((a, b) => a.round - b.round || (a.p ?? 0) - (b.p ?? 0) || a.m - b.m)[0];
+    if (anyFinal && next) return next.m;
     const firstRound = all.filter((g) => g.round === 1).sort((a, b) => a.m - b.m)[0];
     return firstRound?.m ?? null;
 }

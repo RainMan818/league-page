@@ -8,8 +8,12 @@
   game's lineups open under them (RayMatchups/Matchup). Before the regular season is fully scored the teams come from
   today's seeds (league rule) instead of Sleeper's placeholder bracket. A playoff week in progress shows LIVE with a
   "Refresh scores" button (one Sleeper request, at most every 30 seconds). Logic in utils/playoffBracket.js.
-  Requests: the two brackets (saved for finished seasons) and the playoff weeks that have started, shared with
-  every other loader on the page.
+  Projections (Raymond, Dec 22): games not yet final show each team's projected score (its starters' projections),
+  a finished game Sleeper hasn't recorded yet is decided by its score so the next round shows its teams, and the
+  selected game's lineups get "proj · max" like the regular season (Matchup.svelte; Sleeper's NFL schedule for a live
+  week, one request).
+  Requests: the two brackets (saved for finished seasons) and the playoff weeks that have started plus the next one
+  (this season), shared with every other loader on the page.
 -->
 <script>
   import { onMount } from "svelte";
@@ -21,7 +25,8 @@
   import { seasonJson, isFinishedLeague } from "../../utils/savedSeasons.js";
   import { sleeperJson } from "../../utils/sleeperFetch.js";
   import { seedTeams } from "../../utils/playoffs.js";
-  import { buildBracket, reseed, defaultGame, roundWeeks, toiletBowlSetting, losersBracketName, ordinal } from "../../utils/playoffBracket.js";
+  import { buildBracket, reseed, defaultGame, roundWeeks, toiletBowlSetting, losersBracketName, ordinal, starterProjections } from "../../utils/playoffBracket.js";
+  import { weekGameStatus, gamesFor } from "../../utils/projectedMax.js";
   import Loading from "../Shared/Loading.svelte";
   import BracketCard from "./BracketCard.svelte";
   import Matchup from "./Matchup.svelte";
@@ -48,6 +53,21 @@
   let coolingDown = $state(false);
   let refreshError = $state("");
   let updatedAt = $state("");
+  // Sleeper's NFL schedule (game status per team), for the max of a live game's lineups
+  let schedule = $state.raw(null);
+  let scheduleLoading = false;
+  async function loadSchedule() {
+    if (scheduleLoading || !year) return;
+    scheduleLoading = true;
+    try {
+      const res = await fetch(`https://api.sleeper.com/schedule/nfl/regular/${year}`);
+      if (res.ok) schedule = await res.json();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      scheduleLoading = false;
+    }
+  }
 
   const which = $derived(selection === "losers" ? "toilet" : "champ");
   const view = $derived(data?.[which] ?? null);
@@ -99,22 +119,26 @@
       const losersOrder = toiletBowl ? order.slice(playoffTeams).reverse() : order.slice(playoffTeams);
       const lb = projected ? reseed(losers ?? [], losersOrder) : losers ?? [];
 
-      // scores for every playoff week that has started
+      // scores for every playoff week that has started, and this season's next one (its lineups, for projections)
       const rounds = Math.max(0, ...wb.map((m) => m.r));
-      const lastWeek = isCurrent ? Math.max(lastScored, liveWeek ?? 0) : 99;
+      const nflWeek = isCurrent && nflState?.season_type === "regular" ? Number(nflState.week) || 0 : 0;
+      const lastWeek = isCurrent ? Math.max(lastScored, liveWeek ?? 0, nflWeek) : 99;
       const playoffWeeks = new Set();
       for (let r = 1; r <= rounds; r++) for (const w of roundWeeks(r, rounds, playoffWeekStart, roundType)) playoffWeeks.add(w);
       const weekList = projected ? [] : [...playoffWeeks].filter((w) => w <= Math.min(18, lastWeek)).sort((a, b) => a - b);
       const fetched = await waitForAll(...weekList.map((w) => sleeperJson(`league/${id}/matchups/${w}`)));
       const weeks = Object.fromEntries(weekList.map((w, i) => [w, fetched[i] ?? []]));
 
-      const common = { weeks, playoffWeekStart, roundType, seeds, totalTeams: teams.length, playoffTeams, liveWeek: projected ? null : liveWeek, lastScored: projected ? 0 : lastScored, losersAdvanceDefault: toiletBowl };
+      // projected scores from each team's starters (this season only: past seasons have no projections)
+      const projections = isCurrent ? starterProjections(weeks, players) : {};
+      const common = { weeks, playoffWeekStart, roundType, seeds, totalTeams: teams.length, playoffTeams, liveWeek: projected ? null : liveWeek, lastScored: projected ? 0 : lastScored, losersAdvanceDefault: toiletBowl, projections };
       const built = { champ: buildBracket(wb, common), toilet: buildBracket(lb, { ...common, losers: true }) };
       data = { ...built, weeks, projected, liveWeek, lastScored, isCurrent, regularSeasonLength: R, playoffWeekStart, common, wb, lb };
       selectedM = { champ: defaultGame(built.champ), toilet: defaultGame(built.toilet) };
       lineupWeek = null;
       lineupOpen = true;
       updatedAt = "";
+      schedule = null;
       status = "ready";
     } catch (err) {
       console.error(err);
@@ -165,7 +189,8 @@
       const res = await fetch(`https://api.sleeper.app/v1/league/${season.leagueID}/matchups/${data.liveWeek}`);
       if (!res.ok) throw new Error(`Sleeper returned ${res.status}`);
       const weeks = { ...data.weeks, [data.liveWeek]: await res.json() };
-      const common = { ...data.common, weeks };
+      const common = { ...data.common, weeks, projections: data.isCurrent ? starterProjections(weeks, players) : {} };
+      if (schedule) loadSchedule();
       data = { ...data, weeks, common, champ: buildBracket(data.wb, common), toilet: buildBracket(data.lb, { ...common, losers: true }) };
       updatedAt = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       coolingDown = true;
@@ -265,6 +290,11 @@
     if (data?.toilet) losersName = losersBracketName(data.toilet);
   });
   const statusText = (g) => (g.status === "live" ? "LIVE" : g.status === "final" ? "FINAL" : "UPCOMING");
+  // the lineups' max: every game done for a final game, none started for an upcoming one, the schedule when live
+  const gameOf = $derived(selected ? gamesFor(selected.status, weekGameStatus(schedule, shownWeek)) : null);
+  $effect(() => {
+    if (selected?.status === "live" && data?.isCurrent && !schedule) loadSchedule();
+  });
 </script>
 
 <div class="rr-playoffs">
@@ -362,11 +392,11 @@
           {/if}
         </div>
         {#if lineupPair}
-          <Matchup matchup={lineupPair} {players} week={shownWeek} {year} {leagueTeamManagers} current={data.isCurrent} open={lineupOpen} onToggle={() => (lineupOpen = !lineupOpen)} />
+          <Matchup matchup={lineupPair} {players} week={shownWeek} {year} {leagueTeamManagers} current={data.isCurrent} leagueData={season.leagueData} {gameOf} open={lineupOpen} onToggle={() => (lineupOpen = !lineupOpen)} />
         {:else if data.projected}
           <p class="rr-muted">The matchups are set once the regular season ends (week {data.regularSeasonLength}). Lineups show here when the game starts.</p>
         {:else}
-          <p class="rr-muted">Lineups show here once both teams are known and the week starts.</p>
+          <p class="rr-muted">Lineups show here once both teams are known.</p>
         {/if}
       </section>
     {/if}

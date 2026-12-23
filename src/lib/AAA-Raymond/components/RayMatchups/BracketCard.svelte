@@ -1,7 +1,8 @@
 <!--
   One playoff bracket game (or a first-round bye) for PlayoffBracket: two team rows with seed, avatar, name and score.
   Clicking a game selects it (its lineups open under the bracket). In the Toilet Bowl the team that moves on is the
-  one with the LOWER score, shown in orange (`moveOn`).
+  one with the LOWER score, shown in orange (`moveOn`). A game not yet played shows each team's projected score
+  ("proj 214.0", this season only; Dec 22).
 -->
 <script>
   import { sourceLabel } from "../../utils/playoffBracket.js";
@@ -21,7 +22,7 @@
     }));
   });
   const ariaLabel = $derived(
-    game ? `${game.label}: ${rows.map((r) => `${r.team?.name ?? r.label}${r.points != null ? ` ${fmt(r.points)}` : ""}`).join(" vs ")}` : ""
+    game ? `${game.label}: ${rows.map((r) => `${r.team?.name ?? r.label}${r.points != null ? ` ${fmt(r.points)}` : r.proj != null ? ` projected ${r.proj.toFixed(1)}` : ""}`).join(" vs ")}` : ""
   );
 </script>
 
@@ -48,7 +49,11 @@
         <span class="rr-seed">{r.seed ? `#${r.seed}` : ""}</span>
         {@render avatar(r.team)}
         <span class="rr-name" class:rr-tbd={!r.rosterID}>{r.team?.name ?? r.label}</span>
-        <b class="rr-pts">{fmt(r.points)}</b>
+        {#if r.points == null && r.proj != null}
+          <span class="rr-proj"><small>proj</small> {r.proj.toFixed(1)}</span>
+        {:else}
+          <b class="rr-pts">{fmt(r.points)}</b>
+        {/if}
       </span>
     {/each}
   </button>
@@ -134,6 +139,18 @@
 
   .rr-pts {
     font: 700 0.82em "Orbitron", sans-serif;
+  }
+
+  /* a game not yet played: the projected score, quieter than a real one */
+  .rr-proj {
+    font: 600 0.74em "Orbitron", sans-serif;
+    color: var(--or-muted, var(--g999));
+    white-space: nowrap;
+  }
+
+  .rr-proj small {
+    font: 600 0.8em "Roboto", sans-serif;
+    letter-spacing: 0.04em;
   }
 
   .rr-won .rr-name,
